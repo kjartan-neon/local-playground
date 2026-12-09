@@ -64,3 +64,19 @@ static func flower_patch(rng: RandomNumberGenerator, count: int) -> Node3D:
 		f.position = Vector3(rng.randf_range(-0.55, 0.55), 0.0, rng.randf_range(-0.55, 0.55))
 		root.add_child(f)
 	return root
+
+
+static func rock(rng: RandomNumberGenerator) -> Node3D:
+	## A smooth grey pebble — a squashed, randomly tilted sphere.
+	var rock_mesh := SphereMesh.new()
+	rock_mesh.radius = 0.16 + rng.randf() * 0.1
+	rock_mesh.height = rock_mesh.radius * 1.1
+	var m := MeshInstance3D.new()
+	m.mesh = rock_mesh
+	var shade := 0.45 + rng.randf() * 0.2
+	m.material_override = mat(Color(shade, shade, shade * 1.02), 0.95)
+	m.position = Vector3(0, rock_mesh.radius * 0.4, 0)
+	m.rotation = Vector3(rng.randf() * 0.4, rng.randf() * TAU, rng.randf() * 0.4)
+	var root := Node3D.new()
+	root.add_child(m)
+	return root

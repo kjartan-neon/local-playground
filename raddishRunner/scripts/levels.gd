@@ -111,8 +111,10 @@ static func _build_meadow(world: Node3D) -> Dictionary:
 	for i in spots.size():
 		_scatter_tufts(world, spots[i], 7.0 if i == 0 else 5.5, tuft_rng, 9)
 		_scatter_flowers(world, spots[i], 7.0 if i == 0 else 5.5, tuft_rng)
+		_scatter_rocks(world, spots[i], 7.0 if i == 0 else 5.5, tuft_rng, 3)
 	_scatter_tufts(world, Vector3(-5.5, 0.5, 2), 4.0, tuft_rng, 5)
 	_scatter_flowers(world, Vector3(-5.5, 0.5, 2), 4.0, tuft_rng)
+	_scatter_rocks(world, Vector3(-5.5, 0.5, 2), 4.0, tuft_rng, 2)
 
 	var kinds := ["carrot", "tomato", "corn", "eggplant"]
 	var veggie_spots := [
@@ -176,6 +178,7 @@ static func _build_ridge(world: Node3D) -> Dictionary:
 	for i in spots.size():
 		_scatter_tufts(world, spots[i], 6.0 if i == 0 else 4.2, tuft_rng, 7)
 		_scatter_flowers(world, spots[i], 6.0 if i == 0 else 4.2, tuft_rng)
+		_scatter_rocks(world, spots[i], 6.0 if i == 0 else 4.2, tuft_rng, 3)
 
 	# One pinchy crab guards the middle of the ridge — a first taste of danger
 	# that is easy to hop over. It stays leashed to its patch of the island.
@@ -271,6 +274,7 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 	for i in platform_count:
 		_scatter_tufts(world, spots[i], widths[i], tuft_rng, 8)
 		_scatter_flowers(world, spots[i], widths[i], tuft_rng)
+		_scatter_rocks(world, spots[i], widths[i], tuft_rng, 3)
 
 	# Pinchy crabs guard the late islands — never on the start island, the
 	# bunny's island, or an island that already has a veggie on it (no forced
@@ -328,6 +332,19 @@ static func _scatter_flowers(world: Node3D, center: Vector3, width: float,
 	var patch := NatureScript.flower_patch(rng, rng.randi_range(3, 5))
 	patch.position = center + Vector3(sin(ang) * r, 0.5, cos(ang) * r)
 	world.add_child(patch)
+
+
+static func _scatter_rocks(world: Node3D, center: Vector3, width: float,
+		rng: RandomNumberGenerator, count: int) -> void:
+	## A few pebbles clustered near the island's edge, like a tiny beach.
+	var r_max := maxf(0.5, width / 2.0 - 0.35)
+	var base_ang := rng.randf() * TAU
+	for i in count:
+		var ang := base_ang + rng.randf_range(-0.5, 0.5)
+		var r := r_max * rng.randf_range(0.75, 1.0)
+		var rock := NatureScript.rock(rng)
+		rock.position = center + Vector3(sin(ang) * r, 0.5, cos(ang) * r)
+		world.add_child(rock)
 
 
 static func _decorate(world: Node3D, at: Vector3) -> void:
