@@ -121,6 +121,9 @@ static func _build_meadow(world: Node3D) -> Dictionary:
 	_scatter_mushrooms(world, Vector3(-5.5, 0.5, 2), 4.0, tuft_rng, 2)
 	_add_butterflies(world, spots, tuft_rng, 3)
 	_place_pond(world, spots[0], Vector3(-1.6, 0.5, 1.4), tuft_rng)
+	_hang_vines(world, spots[1], 5.5, tuft_rng, 2)
+	_hang_vines(world, spots[3], 5.5, tuft_rng, 2)
+	_hang_vines(world, spots[5], 5.5, tuft_rng, 2)
 
 	var kinds := ["carrot", "tomato", "corn", "eggplant"]
 	var veggie_spots := [
@@ -298,6 +301,8 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 			_scatter_shores(world, spots[i], widths[i], tuft_rng, 3)
 		if level_index in [6, 9]:
 			_ring_clouds(world, spots[i], widths[i], tuft_rng, 5)
+		if level_index in [0, 4, 7, 8] and i % 2 == 0:
+			_hang_vines(world, spots[i], widths[i], tuft_rng, 2)
 		if i % 2 == 1 and i < platform_count - 1:
 			_place_bushes(world, spots[i], widths[i], tuft_rng, 1)
 	_add_butterflies(world, spots, tuft_rng, mini(2 + level_index / 4, 3))
@@ -454,6 +459,17 @@ static func _place_pond(world: Node3D, center: Vector3, offset: Vector3,
 	var pond := NatureScript.pond(rng)
 	pond.position = center + offset
 	world.add_child(pond)
+
+
+static func _hang_vines(world: Node3D, center: Vector3, width: float,
+		rng: RandomNumberGenerator, count: int) -> void:
+	## Vines trailing over the rim of an island, like a floating jungle edge.
+	var r := width / 2.0 - 0.05
+	for i in count:
+		var ang := rng.randf() * TAU
+		var v := NatureScript.vine(rng)
+		v.position = center + Vector3(sin(ang) * r, 0.45, cos(ang) * r)
+		world.add_child(v)
 
 
 static func _decorate(world: Node3D, at: Vector3, kind := "") -> void:

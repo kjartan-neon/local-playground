@@ -360,3 +360,25 @@ static func pond(rng: RandomNumberGenerator) -> Node3D:
 		tm.position = rm.position + Vector3(0, h / 2.0 + 0.05, 0)
 		root.add_child(tm)
 	return root
+
+
+static func vine(rng: RandomNumberGenerator) -> Node3D:
+	## A leafy vine trailing down off the island's edge, swaying gently.
+	var root := DecoScript.new()
+	root.kind = "sway"
+	var leaf_mat := mat(Color(0.3, 0.62, 0.3), 0.7)
+	var drop := 0.0
+	var drift := rng.randf_range(-0.1, 0.1)
+	for i in 6:
+		var leaf := SphereMesh.new()
+		var r := 0.07 - i * 0.007
+		leaf.radius = r
+		leaf.height = r * 1.6
+		var lm := MeshInstance3D.new()
+		lm.mesh = leaf
+		lm.material_override = leaf_mat
+		lm.scale = Vector3(1.4, 0.7, 1.0)
+		drop -= 0.16
+		lm.position = Vector3(drift * (-drop), drop, 0)
+		root.add_child(lm)
+	return root
