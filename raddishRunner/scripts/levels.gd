@@ -273,9 +273,13 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 		world.add_child(veg)
 		count += 1
 
-	# Decorations every third island — sandy islands grow palms, the rest
-	# mix round and birch trees.
-	var tree_kind := "palm" if level_index in [2, 5] else ""
+	# Decorations every third island — sandy islands grow palms, mossy and
+	# starlit islands grow pines, the rest mix round and birch trees.
+	var tree_kind := ""
+	if level_index in [2, 5]:
+		tree_kind = "palm"
+	elif level_index in [4, 7]:
+		tree_kind = "pine"
 	for i in platform_count:
 		if i % 3 == 0:
 			_decorate(world, spots[i] + Vector3(1.4, 0.5, -1.0), tree_kind)
@@ -474,6 +478,29 @@ static func _build_tree(tree: Node3D, kind: String) -> void:
 			nm.material_override = nut_mat
 			nm.position = top + Vector3(side * 0.09, -0.1, 0.05)
 			tree.add_child(nm)
+	elif kind == "pine":
+		# A tidy conifer: three evergreen tiers narrowing to a point.
+		var trunk := CylinderMesh.new()
+		trunk.top_radius = 0.09
+		trunk.bottom_radius = 0.13
+		trunk.height = 0.5
+		var tm := MeshInstance3D.new()
+		tm.mesh = trunk
+		tm.material_override = NatureScript.mat(Color(0.4, 0.28, 0.18))
+		tm.position = Vector3(0, 0.25, 0)
+		tree.add_child(tm)
+
+		var pine_mat := NatureScript.mat(Color(0.16, 0.42, 0.28))
+		for i in 3:
+			var tier := CylinderMesh.new()
+			tier.top_radius = 0.0
+			tier.bottom_radius = 0.55 - i * 0.15
+			tier.height = 0.62
+			var cm := MeshInstance3D.new()
+			cm.mesh = tier
+			cm.material_override = pine_mat
+			cm.position = Vector3(0, 0.62 + i * 0.38, 0)
+			tree.add_child(cm)
 	elif kind == "birch":
 		# Pale trunk with dark speckles and a lighter, double-ball crown.
 		var trunk := CylinderMesh.new()
