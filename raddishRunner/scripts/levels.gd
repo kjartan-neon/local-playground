@@ -280,6 +280,8 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 		tree_kind = "palm"
 	elif level_index in [4, 7]:
 		tree_kind = "pine"
+	elif level_index == 3:
+		tree_kind = "cactus"
 	for i in platform_count:
 		if i % 3 == 0:
 			_decorate(world, spots[i] + Vector3(1.4, 0.5, -1.0), tree_kind)
@@ -501,6 +503,59 @@ static func _build_tree(tree: Node3D, kind: String) -> void:
 			cm.material_override = pine_mat
 			cm.position = Vector3(0, 0.62 + i * 0.38, 0)
 			tree.add_child(cm)
+	elif kind == "cactus":
+		# A chubby desert cactus: rounded column, two upturned arms, and a
+		# tiny pink blossom on top.
+		var cact_mat := NatureScript.mat(Color(0.35, 0.62, 0.35), 0.7)
+		var trunk := CylinderMesh.new()
+		trunk.top_radius = 0.16
+		trunk.bottom_radius = 0.18
+		trunk.height = 0.9
+		var tm := MeshInstance3D.new()
+		tm.mesh = trunk
+		tm.material_override = cact_mat
+		tm.position = Vector3(0, 0.45, 0)
+		tree.add_child(tm)
+
+		var cap := SphereMesh.new()
+		cap.radius = 0.16
+		cap.height = 0.2
+		var cm := MeshInstance3D.new()
+		cm.mesh = cap
+		cm.material_override = cact_mat
+		cm.position = Vector3(0, 0.9, 0)
+		tree.add_child(cm)
+
+		for side in [-1, 1]:
+			var arm_h := CylinderMesh.new()
+			arm_h.top_radius = 0.07
+			arm_h.bottom_radius = 0.07
+			arm_h.height = 0.22
+			var ah := MeshInstance3D.new()
+			ah.mesh = arm_h
+			ah.material_override = cact_mat
+			ah.rotation.z = PI / 2.0
+			ah.position = Vector3(side * 0.24, 0.42 + side * 0.1, 0)
+			tree.add_child(ah)
+
+			var arm_v := CylinderMesh.new()
+			arm_v.top_radius = 0.07
+			arm_v.bottom_radius = 0.08
+			arm_v.height = 0.3
+			var av := MeshInstance3D.new()
+			av.mesh = arm_v
+			av.material_override = cact_mat
+			av.position = Vector3(side * 0.35, 0.6 + side * 0.1, 0)
+			tree.add_child(av)
+
+		var blossom := SphereMesh.new()
+		blossom.radius = 0.07
+		blossom.height = 0.1
+		var bm := MeshInstance3D.new()
+		bm.mesh = blossom
+		bm.material_override = NatureScript.mat(Color(1.0, 0.5, 0.65), 0.5)
+		bm.position = Vector3(0.05, 1.0, 0.03)
+		tree.add_child(bm)
 	elif kind == "birch":
 		# Pale trunk with dark speckles and a lighter, double-ball crown.
 		var trunk := CylinderMesh.new()
