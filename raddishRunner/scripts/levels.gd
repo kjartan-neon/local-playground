@@ -119,6 +119,7 @@ static func _build_meadow(world: Node3D) -> Dictionary:
 	_scatter_flowers(world, Vector3(-5.5, 0.5, 2), 4.0, tuft_rng)
 	_scatter_rocks(world, Vector3(-5.5, 0.5, 2), 4.0, tuft_rng, 2)
 	_scatter_mushrooms(world, Vector3(-5.5, 0.5, 2), 4.0, tuft_rng, 2)
+	_add_butterflies(world, spots, tuft_rng, 3)
 
 	var kinds := ["carrot", "tomato", "corn", "eggplant"]
 	var veggie_spots := [
@@ -186,6 +187,7 @@ static func _build_ridge(world: Node3D) -> Dictionary:
 		_scatter_mushrooms(world, spots[i], 6.0 if i == 0 else 4.2, tuft_rng, 2)
 		if i % 3 == 1:
 			_place_bushes(world, spots[i], 6.0 if i == 0 else 4.2, tuft_rng, 1)
+	_add_butterflies(world, spots, tuft_rng, 2)
 
 	# One pinchy crab guards the middle of the ridge — a first taste of danger
 	# that is easy to hop over. It stays leashed to its patch of the island.
@@ -285,6 +287,7 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 		_scatter_mushrooms(world, spots[i], widths[i], tuft_rng, 2)
 		if i % 2 == 1 and i < platform_count - 1:
 			_place_bushes(world, spots[i], widths[i], tuft_rng, 1)
+	_add_butterflies(world, spots, tuft_rng, mini(2 + level_index / 4, 3))
 
 	# Pinchy crabs guard the late islands — never on the start island, the
 	# bunny's island, or an island that already has a veggie on it (no forced
@@ -382,6 +385,17 @@ static func _place_bushes(world: Node3D, center: Vector3, width: float,
 		var bush := NatureScript.berry_bush(rng)
 		bush.position = center + Vector3(sin(ang) * r, 0.5, cos(ang) * r)
 		world.add_child(bush)
+
+
+static func _add_butterflies(world: Node3D, spots: Array[Vector3],
+		rng: RandomNumberGenerator, count: int) -> void:
+	## Butterflies flutter above random islands along the path.
+	for i in count:
+		var s: int = rng.randi_range(0, spots.size() - 1)
+		var b := NatureScript.butterfly(rng)
+		b.position = spots[s] + Vector3(0, 1.7, 0)
+		b.radius = rng.randf_range(0.9, 1.3)
+		world.add_child(b)
 
 
 static func _decorate(world: Node3D, at: Vector3) -> void:

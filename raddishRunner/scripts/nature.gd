@@ -4,6 +4,8 @@ extends RefCounted
 ## collision — decorations never block the radish, crabs, or bunny, they only
 ## make the islands feel alive and beautiful.
 
+const DecoScript := preload("res://scripts/deco_anim.gd")
+
 static func mat(color: Color, roughness := 0.8) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
@@ -154,4 +156,37 @@ static func berry_bush(rng: RandomNumberGenerator) -> Node3D:
 		var br := 0.34 + rng.randf() * 0.1
 		bm.position = Vector3(sin(ang) * br, 0.35 + rng.randf() * 0.3, cos(ang) * br)
 		root.add_child(bm)
+	return root
+
+
+static func butterfly(rng: RandomNumberGenerator) -> Node3D:
+	## A little butterfly with flapping wings, animated by DecoAnim. The
+	## caller sets `anchor`, `radius`, and `kind` after placing it.
+	var root := DecoScript.new()
+	root.kind = "butterfly"
+
+	var body := CylinderMesh.new()
+	body.top_radius = 0.03
+	body.bottom_radius = 0.045
+	body.height = 0.22
+	var bm := MeshInstance3D.new()
+	bm.mesh = body
+	bm.material_override = mat(Color(0.25, 0.2, 0.25), 0.6)
+	bm.rotation.x = PI / 2.0
+	root.add_child(bm)
+
+	var wing_mat := mat([Color(1.0, 0.65, 0.2), Color(0.6, 0.75, 1.0),
+		Color(1.0, 0.5, 0.6), Color(0.7, 0.95, 0.5)][rng.randi_range(0, 3)], 0.5)
+	for side in [-1, 1]:
+		var wing := BoxMesh.new()
+		wing.size = Vector3(0.26, 0.02, 0.2)
+		var wm := MeshInstance3D.new()
+		wm.mesh = wing
+		wm.material_override = wing_mat
+		var pivot := Node3D.new()
+		pivot.name = "WingL" if side < 0 else "WingR"
+		pivot.position = Vector3(side * 0.03, 0.02, 0)
+		wm.position = Vector3(side * 0.14, 0, 0)
+		pivot.add_child(wm)
+		root.add_child(pivot)
 	return root
