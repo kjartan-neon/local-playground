@@ -190,3 +190,64 @@ static func butterfly(rng: RandomNumberGenerator) -> Node3D:
 		pivot.add_child(wm)
 		root.add_child(pivot)
 	return root
+
+
+static func shell(rng: RandomNumberGenerator) -> Node3D:
+	## A little scalloped seashell — a flattened, ridged cream cone.
+	var root := Node3D.new()
+	var shell_mat := mat(Color(0.95, 0.87, 0.75), 0.6)
+	var body := SphereMesh.new()
+	body.radius = 0.11
+	body.height = 0.1
+	var bm := MeshInstance3D.new()
+	bm.mesh = body
+	bm.material_override = shell_mat
+	bm.position = Vector3(0, 0.05, 0)
+	bm.scale = Vector3(1.0, 0.55, 1.0)
+	root.add_child(bm)
+	# Ridges radiating from the hinge.
+	for i in 5:
+		var ridge := BoxMesh.new()
+		ridge.size = Vector3(0.015, 0.012, 0.1)
+		var rm := MeshInstance3D.new()
+		rm.mesh = ridge
+		rm.material_override = mat(Color(0.93, 0.8, 0.65), 0.6)
+		var holder := Node3D.new()
+		holder.rotation.y = (i - 2) * 0.35
+		rm.position = Vector3(0, 0.07, 0.045)
+		holder.add_child(rm)
+		root.add_child(holder)
+	root.rotation.y = rng.randf() * TAU
+	return root
+
+
+static func starfish(rng: RandomNumberGenerator) -> Node3D:
+	## A five-armed starfish lying flat on the sand.
+	var root := Node3D.new()
+	var star_mat := mat([Color(1.0, 0.55, 0.3), Color(0.95, 0.4, 0.5),
+		Color(1.0, 0.7, 0.35)][rng.randi_range(0, 2)], 0.6)
+	for i in 5:
+		var arm := CylinderMesh.new()
+		arm.top_radius = 0.02
+		arm.bottom_radius = 0.06
+		arm.height = 0.22
+		var am := MeshInstance3D.new()
+		am.mesh = arm
+		am.material_override = star_mat
+		am.rotation.x = PI / 2.0
+		var holder := Node3D.new()
+		holder.rotation.y = i * TAU / 5.0
+		am.position = Vector3(0, 0.03, 0.1)
+		holder.add_child(am)
+		root.add_child(holder)
+	var heart := SphereMesh.new()
+	heart.radius = 0.06
+	heart.height = 0.06
+	var hm := MeshInstance3D.new()
+	hm.mesh = heart
+	hm.material_override = star_mat
+	hm.position = Vector3(0, 0.03, 0)
+	hm.scale = Vector3(1, 0.6, 1)
+	root.add_child(hm)
+	root.rotation.y = rng.randf() * TAU
+	return root

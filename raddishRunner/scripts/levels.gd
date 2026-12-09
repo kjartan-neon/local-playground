@@ -293,6 +293,8 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 		_scatter_flowers(world, spots[i], widths[i], tuft_rng)
 		_scatter_rocks(world, spots[i], widths[i], tuft_rng, 3)
 		_scatter_mushrooms(world, spots[i], widths[i], tuft_rng, 2)
+		if level_index in [2, 3, 5]:
+			_scatter_shores(world, spots[i], widths[i], tuft_rng, 3)
 		if i % 2 == 1 and i < platform_count - 1:
 			_place_bushes(world, spots[i], widths[i], tuft_rng, 1)
 	_add_butterflies(world, spots, tuft_rng, mini(2 + level_index / 4, 3))
@@ -404,6 +406,18 @@ static func _add_butterflies(world: Node3D, spots: Array[Vector3],
 		b.position = spots[s] + Vector3(0, 1.7, 0)
 		b.radius = rng.randf_range(0.9, 1.3)
 		world.add_child(b)
+
+
+static func _scatter_shores(world: Node3D, center: Vector3, width: float,
+		rng: RandomNumberGenerator, count: int) -> void:
+	## Seashells and starfish scattered along the island's shoreline edge.
+	var r_max := maxf(0.5, width / 2.0 - 0.35)
+	for i in count:
+		var ang := rng.randf() * TAU
+		var r := r_max * rng.randf_range(0.7, 1.0)
+		var deco: Node3D = NatureScript.shell(rng) if rng.randf() < 0.6 else NatureScript.starfish(rng)
+		deco.position = center + Vector3(sin(ang) * r, 0.5, cos(ang) * r)
+		world.add_child(deco)
 
 
 static func _decorate(world: Node3D, at: Vector3, kind := "") -> void:
