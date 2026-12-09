@@ -5,6 +5,7 @@ extends RefCounted
 ## seed, so every playthrough gets the same fair, gradually harder islands.
 
 const CrabScript := preload("res://scripts/crab.gd")
+const NatureScript := preload("res://scripts/nature.gd")
 
 const PALETTES: Array[Color] = [
 	Color(0.45, 0.78, 0.32),  # 1: meadow green
@@ -104,6 +105,13 @@ static func _build_meadow(world: Node3D) -> Dictionary:
 		if i % 2 == 0:
 			_decorate(world, spots[i] + Vector3(1.8, 0.5, 1.4))
 
+	# Grass tufts scatter across every island, kept inside the edges.
+	var tuft_rng := RandomNumberGenerator.new()
+	tuft_rng.seed = 777001
+	for i in spots.size():
+		_scatter_tufts(world, spots[i], 7.0 if i == 0 else 5.5, tuft_rng, 9)
+	_scatter_tufts(world, Vector3(-5.5, 0.5, 2), 4.0, tuft_rng, 5)
+
 	var kinds := ["carrot", "tomato", "corn", "eggplant"]
 	var veggie_spots := [
 		Vector3(0, 1.3, 7),
@@ -160,6 +168,11 @@ static func _build_ridge(world: Node3D) -> Dictionary:
 	for i in spots.size():
 		if i % 3 == 0:
 			_decorate(world, spots[i] + Vector3(1.3, 0.5, -1.2))
+
+	var tuft_rng := RandomNumberGenerator.new()
+	tuft_rng.seed = 777002
+	for i in spots.size():
+		_scatter_tufts(world, spots[i], 6.0 if i == 0 else 4.2, tuft_rng, 7)
 
 	# One pinchy crab guards the middle of the ridge — a first taste of danger
 	# that is easy to hop over. It stays leashed to its patch of the island.
@@ -250,6 +263,11 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 		if i % 3 == 0:
 			_decorate(world, spots[i] + Vector3(1.4, 0.5, -1.0))
 
+	var tuft_rng := RandomNumberGenerator.new()
+	tuft_rng.seed = 777003 + level_index
+	for i in platform_count:
+		_scatter_tufts(world, spots[i], widths[i], tuft_rng, 8)
+
 	# Pinchy crabs guard the late islands — never on the start island, the
 	# bunny's island, or an island that already has a veggie on it (no forced
 	# contact), and leashed so they can never wander off the edge.
@@ -284,6 +302,18 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 
 
 # ---------------------------------------------------------------- decorations
+
+static func _scatter_tufts(world: Node3D, center: Vector3, width: float,
+		rng: RandomNumberGenerator, count: int) -> void:
+	## Scatters grass tufts around a platform, evenly spread and inside edges.
+	var r_max := maxf(0.4, width / 2.0 - 0.4)
+	for i in count:
+		var ang := rng.randf() * TAU
+		var r := sqrt(rng.randf()) * r_max  # sqrt keeps the spread even
+		var tuft := NatureScript.grass_tuft(rng)
+		tuft.position = center + Vector3(sin(ang) * r, 0.5, cos(ang) * r)
+		world.add_child(tuft)
+
 
 static func _decorate(world: Node3D, at: Vector3) -> void:
 	var tree := Node3D.new()
