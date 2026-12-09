@@ -273,10 +273,12 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 		world.add_child(veg)
 		count += 1
 
-	# Decorations every third island.
+	# Decorations every third island — sandy islands grow palms, the rest
+	# mix round and birch trees.
+	var tree_kind := "palm" if level_index in [2, 5] else ""
 	for i in platform_count:
 		if i % 3 == 0:
-			_decorate(world, spots[i] + Vector3(1.4, 0.5, -1.0))
+			_decorate(world, spots[i] + Vector3(1.4, 0.5, -1.0), tree_kind)
 
 	var tuft_rng := RandomNumberGenerator.new()
 	tuft_rng.seed = 777003 + level_index
@@ -398,12 +400,14 @@ static func _add_butterflies(world: Node3D, spots: Array[Vector3],
 		world.add_child(b)
 
 
-static func _decorate(world: Node3D, at: Vector3) -> void:
+static func _decorate(world: Node3D, at: Vector3, kind := "") -> void:
 	var tree := Node3D.new()
 	tree.position = at
 
 	# Mix of tree types so no two islands look quite the same.
-	_build_tree(tree, "birch" if randf() < 0.4 else "round")
+	if kind == "":
+		kind = "birch" if randf() < 0.4 else "round"
+	_build_tree(tree, kind)
 
 	# A few flowers around the base.
 	for i in 4:
@@ -424,7 +428,53 @@ static func _decorate(world: Node3D, at: Vector3) -> void:
 
 
 static func _build_tree(tree: Node3D, kind: String) -> void:
-	if kind == "birch":
+	if kind == "palm":
+		# A leaning trunk of stacked segments with radiating fronds and
+		# two coconuts — built for the sandy islands.
+		var trunk_mat := NatureScript.mat(Color(0.62, 0.48, 0.32), 0.85)
+		var y := 0.0
+		var lean := 0.0
+		for i in 4:
+			lean += 0.07
+			var seg := CylinderMesh.new()
+			seg.top_radius = 0.085
+			seg.bottom_radius = 0.115
+			seg.height = 0.42
+			var sm := MeshInstance3D.new()
+			sm.mesh = seg
+			sm.material_override = trunk_mat
+			sm.position = Vector3(lean * (i + 1) * 0.3, y + 0.21, 0)
+			sm.rotation.z = -0.14
+			tree.add_child(sm)
+			y += 0.4
+
+		var top := Vector3(lean * 4 * 0.3 + 0.15, y + 0.02, 0)
+		var frond_mat := NatureScript.mat(Color(0.24, 0.6, 0.3))
+		for i in 6:
+			var pivot := Node3D.new()
+			pivot.position = top
+			pivot.rotation.y = i * TAU / 6.0 + randf() * 0.2
+			var frond := BoxMesh.new()
+			frond.size = Vector3(0.16, 0.03, 0.85)
+			var fm := MeshInstance3D.new()
+			fm.mesh = frond
+			fm.material_override = frond_mat
+			fm.position = Vector3(0, -0.06, 0.4)
+			fm.rotation.x = 0.4
+			pivot.add_child(fm)
+			tree.add_child(pivot)
+
+		var nut_mat := NatureScript.mat(Color(0.42, 0.3, 0.18))
+		for side in [-1, 1]:
+			var nut := SphereMesh.new()
+			nut.radius = 0.07
+			nut.height = 0.12
+			var nm := MeshInstance3D.new()
+			nm.mesh = nut
+			nm.material_override = nut_mat
+			nm.position = top + Vector3(side * 0.09, -0.1, 0.05)
+			tree.add_child(nm)
+	elif kind == "birch":
 		# Pale trunk with dark speckles and a lighter, double-ball crown.
 		var trunk := CylinderMesh.new()
 		trunk.top_radius = 0.1
