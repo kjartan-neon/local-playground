@@ -1,18 +1,27 @@
 class_name Player
 extends CharacterBody3D
-## The playable radish. Hops around, collects veggies, dodges the Evil Rabbit.
+## The playable radish. Hops around, collects veggies — and if they splash
+## into the ocean, a little crane comes to the rescue.
 
 const SPEED := 7.0
 const ACCEL := 12.0
 const JUMP_VELOCITY := 10.0
 const GRAVITY := 24.0
+const WATER_Y := -6.0  # ocean surface height (kept in sync with game.gd)
+const JUMP_BUFFER := 0.18  # a tap a moment before landing still counts
+const COYOTE_TIME := 0.12  # a hop is allowed shortly after rolling off a ledge
 
 var camera: Camera3D
 var invincible_for := 0.0
 var home := Vector3.ZERO
+var rescued := false  # bobbing on the ocean, waiting for the crane
+var grabbed := false  # riding the crane hook — no physics at all
 var _debug_dir := Vector3.ZERO
 var _debug_jump := false
+var _touch_dir := Vector2.ZERO  # virtual joystick input
 var _hop_squash := 0.0
+var _jump_buffer := 0.0  # seconds a buffered jump press stays alive
+var _coyote := 0.0  # seconds of "still allowed to hop" grace after leaving ground
 
 var model: Node3D
 
@@ -47,6 +56,15 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if grabbed:
+		# Riding the crane hook — the crane moves us, we just hang on.
+		return
+	if rescued:
+		# Bobbing gently on the ocean surface until the crane arrives.
+		global_position.y = WATER_Y + sin(Time.get_ticks_msec() * 0.004) * 0.12
+		velocity = Vector3.ZERO
+		return
+
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 
@@ -55,6 +73,13 @@ func _physics_process(delta: float) -> void:
 	if _debug_dir != Vector3.ZERO:
 		# Debug / autoplay input is already a world-space direction.
 		wish = Vector3(_debug_dir.x, 0, _debug_dir.z).normalized()
+	elif _touch_dir != Vector2.ZERO and camera:
+		# Virtual joystick: x = right, y = screen-down (so -y is forward).
+		var fwd := -camera.global_basis.z
+		var right := camera.global_basis.x
+		fwd.y = 0
+		right.y = 0
+		wish = (right * _touch_dir.x + fwd * (-_touch_dir.y)).normalized()
 	elif camera:
 		# Note: get_vector's 3rd arg is the *negative* Y axis, so "move_back"
 		# goes there — that makes W / Up point forward (away from the camera).
@@ -79,10 +104,21 @@ func _physics_process(delta: float) -> void:
 		velocity.x = move_toward(velocity.x, 0, ACCEL * delta)
 		velocity.z = move_toward(velocity.z, 0, ACCEL * delta)
 
-	var jump := _debug_jump or Input.is_action_just_pressed("jump")
-	if jump and is_on_floor():
+	# Jump buffering + coyote time: a thumb tap a moment before landing (or
+	# just after hopping off a ledge) still counts — so steering and hopping
+	# at the same time feels reliable on touch screens.
+	if is_on_floor():
+		_coyote = COYOTE_TIME
+	else:
+		_coyote = maxf(_coyote - delta, 0.0)
+	_jump_buffer = maxf(_jump_buffer - delta, 0.0)
+
+	var jump := _debug_jump or _jump_buffer > 0.0 or Input.is_action_just_pressed("jump")
+	if jump and _coyote > 0.0:
 		velocity.y = JUMP_VELOCITY
 		_hop_squash = 1.0
+		_jump_buffer = 0.0
+		_coyote = 0.0
 		Sfx.jump()
 		_spawn_dust()
 	_debug_dir = Vector3.ZERO
@@ -90,15 +126,19 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
-	# Fell off the world? Gentle respawn, costs a life.
-	if global_position.y < -10.0:
-		global_position = home
+	# Splashdown! The crane will come rescue us. Costs a life, but we keep our
+	# veggies and get dropped back on the starting island.
+	if global_position.y < WATER_Y + 0.3 and not rescued:
+		rescued = true
+		global_position.y = WATER_Y
 		velocity = Vector3.ZERO
-		invincible_for = 1.5
+		_splash()
 		Sfx.fall()
+		Sfx.splash()
 		var game := get_tree().get_first_node_in_group("game")
 		if game:
-			game.player_hit()
+			game.player_fell(global_position)
+		return
 
 	if invincible_for > 0:
 		invincible_for -= delta
@@ -116,6 +156,46 @@ func _physics_process(delta: float) -> void:
 func set_debug_input(dir: Vector3, jump: bool) -> void:
 	_debug_dir = dir
 	_debug_jump = jump
+
+
+func set_touch_input(dir: Vector2) -> void:
+	## Virtual joystick direction (x right, y screen-down). Persists until the
+	## joystick pushes a new value (zero when the thumb lifts).
+	_touch_dir = dir
+
+
+func request_jump() -> void:
+	## Jump button press — buffered briefly, so it fires on the next frame the
+	## radish is grounded (or within coyote time), even mid-hop.
+	_jump_buffer = JUMP_BUFFER
+
+
+func _splash() -> void:
+	## Blue-white splash where the radish hit the water.
+	var p := GPUParticles3D.new()
+	p.top_level = true  # stays in world space while the crane lifts us
+	p.amount = 26
+	p.lifetime = 0.7
+	p.one_shot = true
+	p.explosiveness = 1.0
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.08
+	mesh.height = 0.16
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.8, 0.92, 1.0)
+	p.draw_pass_1 = mesh
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 60.0
+	pm.initial_velocity_min = 3.0
+	pm.initial_velocity_max = 6.5
+	pm.gravity = Vector3(0, -9.8, 0)
+	pm.scale_min = 0.6
+	pm.scale_max = 1.6
+	p.process_material = pm
+	p.finished.connect(p.queue_free)
+	add_child(p)
+	p.global_position = global_position + Vector3(0, 0.1, 0)
 
 
 func _spawn_dust() -> void:

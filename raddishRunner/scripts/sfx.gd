@@ -27,8 +27,10 @@ func jump() -> void:
 	_play(_chirp(440.0, 880.0, 0.14, 0.22))
 
 
-func collect() -> void:
-	_play(_arpeggio([660.0, 880.0, 1320.0], 0.07, 0.30))
+func collect(combo := 1) -> void:
+	## Rising chime — each combo step in the chain lifts the arpeggio a little.
+	var mult := 1.0 + 0.15 * mini(combo - 1, 4)
+	_play(_arpeggio([660.0 * mult, 880.0 * mult, 1320.0 * mult], 0.07, 0.30))
 
 
 func hit() -> void:
@@ -37,6 +39,15 @@ func hit() -> void:
 
 func fall() -> void:
 	_play(_chirp(500.0, 90.0, 0.5, 0.35))
+
+
+func splash() -> void:
+	_play(_splash_noise())
+
+
+func crane() -> void:
+	## Little motor whir as the rescue crane stands up.
+	_play(_chirp(150.0, 340.0, 0.6, 0.16))
 
 
 func clear() -> void:
@@ -98,6 +109,25 @@ func _arpeggio(notes: Array, note_dur: float, total_dur: float) -> AudioStreamWA
 		buf[i] += sin(TAU * hz * float(i % note_len) / RATE) * env * 0.25
 	var s := _to_wav(buf)
 	_cache[key] = s
+	return s
+
+
+func _splash_noise() -> AudioStreamWAV:
+	if _cache.has("splash"):
+		return _cache["splash"]
+	var dur := 0.5
+	var n := int(dur * RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var last := 0.0
+	for i in n:
+		var t := float(i) / float(n)
+		# White noise through a cheap low-pass → watery shhh.
+		last = lerpf(last, randf() * 2.0 - 1.0, 0.22)
+		var env := (1.0 - t) * (1.0 - t)
+		buf[i] = last * env * 0.5
+	var s := _to_wav(buf)
+	_cache["splash"] = s
 	return s
 
 

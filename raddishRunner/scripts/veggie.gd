@@ -46,11 +46,11 @@ func collect() -> void:
 	if collected:
 		return
 	collected = true
-	Sfx.collect()
 	_spawn_burst()
 	var game := get_tree().get_first_node_in_group("game")
 	if game:
-		game._on_veggie_collected(POINTS)
+		# The game adds the combo multiplier and plays the pitch-rising chime.
+		game._on_veggie_collected(POINTS, global_position)
 	# Happy pop: grow and float up, then vanish.
 	var tw := create_tween()
 	tw.set_parallel(true)

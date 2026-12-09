@@ -4,8 +4,13 @@ extends Node
 
 enum State { MENU, PLAYING, LEVEL_CLEAR, GAME_OVER, WIN }
 
-const LEVEL_NAMES := ["Sunny Sprout Meadow", "Wiggly Windy Ridge"]
-const VEGGIES_PER_LEVEL := [6, 8]
+const LEVEL_NAMES := [
+	"Sunny Sprout Meadow", "Wiggly Windy Ridge", "Sandy Splash Bay",
+	"Coral Crab Cove", "Mossy Stone Steps", "Sunset Sandbar",
+	"Frothy Foam Flats", "Starry Sky Spiral", "Wobbly Wave Walk", "Carrot Cloud Top",
+]
+const LEVEL_COUNT := 10
+const MAX_LIVES := 9
 
 var state: State = State.MENU
 var level_index := 0
@@ -15,17 +20,29 @@ var lives := 3
 var veggies_collected := 0
 var veggies_total := 0
 
+# Combo: veggies grabbed in quick succession multiply their points, up to ×4.
+# Getting pinched by a crab breaks the chain — danger has a cost beyond lives.
+const COMBO_WINDOW := 4.0
+const COMBO_MAX := 4
+var combo := 0
+var combo_timer := 0.0
+
 var world: Node3D
 var player: CharacterBody3D
 var camera: Camera3D
 var hud: CanvasLayer
 var overlay: CanvasLayer
+var touch_layer: CanvasLayer
+var ocean: MeshInstance3D
+var deep_ocean: MeshInstance3D
+var _wave_t := 0.0
 
 var score_label: Label
 var veggie_label: Label
 var lives_label: Label
 var level_label: Label
 var hint_label: Label
+var combo_label: Label
 
 var overlay_title: Label
 var overlay_text: Label
@@ -50,6 +67,7 @@ func _ready() -> void:
 	_setup_input()
 	_build_hud()
 	_build_overlay()
+	_build_touch_controls()
 	hud.visible = false
 	show_menu()
 
@@ -75,11 +93,16 @@ func _add_action(action: StringName, keys: Array) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") and state == State.PLAYING:
 		_toggle_pause()
+	if event is InputEventScreenTouch and touch_layer and not touch_layer.visible:
+		# First tap on a device without a reported touchscreen — show controls
+		# anyway, they're the only way to play there.
+		touch_layer.visible = state == State.PLAYING
 
 
 func _toggle_pause() -> void:
 	get_tree().paused = not get_tree().paused
 	overlay.visible = get_tree().paused
+	touch_layer.visible = not get_tree().paused and DisplayServer.is_touchscreen_available()
 	if get_tree().paused:
 		_set_overlay_panel("Paused", "Press Esc or tap Resume to keep hopping!",
 			["Resume"], [_toggle_pause])
@@ -88,12 +111,18 @@ func _toggle_pause() -> void:
 func _process(delta: float) -> void:
 	if state == State.MENU:
 		_spin_preview(delta)
+	# Gentle ocean swell — the whole sea bobs very slowly.
+	_wave_t += delta
+	if is_instance_valid(ocean):
+		ocean.position.y = Player.WATER_Y + sin(_wave_t * 0.9) * 0.12
+	if is_instance_valid(deep_ocean):
+		deep_ocean.position.y = Player.WATER_Y - 1.5 + sin(_wave_t * 0.9 + 2.0) * 0.15
 	if _autoplay and not _autoplay_started_flag:
 		_autoplay_started_flag = true
 		_after(0.5, _run_autoplay)
 	if state == State.PLAYING and is_instance_valid(player) and camera:
 		# Offset is fixed, so the camera angle never changes — just glide the position.
-		var desired := player.global_position + Vector3(0, 6.5, 9.5)
+		var desired := player.global_position + _cam_offset()
 		camera.global_position = camera.global_position.lerp(desired, minf(1.0, 8.0 * delta))
 		if _shake > 0.0:
 			# Juicy camera shake after a hit — jitter around the follow point.
@@ -102,6 +131,12 @@ func _process(delta: float) -> void:
 				randf() * 2.0 - 1.0, randf() * 2.0 - 1.0, 0.0) * _shake * 0.3
 	if _autoplay and state == State.PLAYING:
 		_autoplay_tick(delta)
+	# Combo chain cools down between veggies.
+	if combo_timer > 0.0 and state == State.PLAYING:
+		combo_timer -= delta
+		if combo_timer <= 0.0 and combo > 0:
+			combo = 0
+			_update_hud()
 
 
 func _after(seconds: float, callable: Callable) -> void:
@@ -125,7 +160,7 @@ func _new_world() -> Node3D:
 	var sky_mat := ProceduralSkyMaterial.new()
 	sky_mat.sky_top_color = Color(0.35, 0.65, 1.0)
 	sky_mat.sky_horizon_color = Color(0.78, 0.92, 1.0)
-	sky_mat.ground_horizon_color = Color(0.65, 0.85, 0.6)
+	sky_mat.ground_horizon_color = Color(0.45, 0.68, 0.85)
 	sky.sky_material = sky_mat
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
@@ -142,13 +177,36 @@ func _new_world() -> Node3D:
 	sun.shadow_enabled = true
 	sun.light_energy = 1.2
 	w.add_child(sun)
+
+	# The big blue ocean far below the islands. Two layers with a slow bob
+	# give a cheap but lively swell.
+	ocean = _make_ocean_plane(Color(0.13, 0.38, 0.68), Player.WATER_Y, 700.0)
+	w.add_child(ocean)
+	deep_ocean = _make_ocean_plane(Color(0.05, 0.18, 0.42), Player.WATER_Y - 1.5, 700.0)
+	w.add_child(deep_ocean)
 	return w
+
+
+func _make_ocean_plane(color: Color, y: float, size: float) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(size, size)
+	m.mesh = plane
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.25
+	mat.metallic = 0.15
+	m.material_override = mat
+	m.position = Vector3(0, y, 0)
+	return m
 
 
 func clear_world() -> void:
 	if world:
 		world.queue_free()
 		world = null
+	ocean = null
+	deep_ocean = null
 
 
 func _make_camera(at: Vector3) -> Camera3D:
@@ -167,9 +225,10 @@ func show_menu() -> void:
 	get_tree().paused = false
 	clear_world()
 	score = 0
-	lives = 3
+	lives = MAX_LIVES
 	level_index = 0
 	hud.visible = false
+	touch_layer.visible = false
 
 	world = _new_world()
 	add_child(world)
@@ -191,7 +250,7 @@ func show_menu() -> void:
 
 	overlay.visible = true
 	_set_overlay_panel("Radish Runner",
-		"Hop along, little radish! Rescue every veggie, then hop over to the bunny to say goodbye!\nMove: WASD or Arrow Keys    Jump: Space",
+		"Hop along, little radish! Rescue every veggie across 10 levels, then hop over to the bunny to say goodbye!\nGrab veggies one after another for combo bonuses — but pinchy crabs break your chain and cost a life, so hop over them!\nYou have 9 lives — splash into the ocean and a little crane scoops you back up onto the nearest island.\nMove: WASD or Arrow Keys    Jump: Space    On phones: drag to move, tap JUMP",
 		["Start Game"], [start_game])
 
 
@@ -211,7 +270,7 @@ func _spin_preview(delta: float) -> void:
 
 func start_game() -> void:
 	score = 0
-	lives = 3
+	lives = MAX_LIVES
 	level_index = 0
 	_start_level()
 
@@ -222,6 +281,8 @@ func _start_level() -> void:
 	clear_world()
 	level_start_score = score
 	veggies_collected = 0
+	combo = 0
+	combo_timer = 0.0
 	overlay.visible = false
 
 	world = _new_world()
@@ -232,23 +293,67 @@ func _start_level() -> void:
 	player = data["player"]
 	player.global_position = data["start"]
 	_make_camera(Vector3.ZERO)
-	camera.global_position = player.global_position + Vector3(0, 6.5, 9.5)
+	camera.global_position = player.global_position + _cam_offset()
 	camera.look_at(player.global_position, Vector3.UP)
 	player.camera = camera
 
 	hud.visible = true
+	touch_layer.visible = DisplayServer.is_touchscreen_available()
 	_update_hud()
 	_show_hint()
 
 
-func _on_veggie_collected(points: int) -> void:
-	score += points
+func _cam_offset() -> Vector3:
+	## Camera follow offset. On portrait screens the view is narrow, so pull
+	## the camera back a little to keep the path ahead in sight.
+	var off := Vector3(0, 6.5, 9.5)
+	var s := get_viewport().get_visible_rect().size
+	if s.x < s.y:
+		off *= 1.2
+	return off
+
+
+func _on_veggie_collected(points: int, pos: Vector3) -> void:
+	## Veggies grabbed in quick succession build a combo: the 2nd within the
+	## window pays ×2, the 3rd ×3, up to ×4. A floating popup shows the haul.
+	if combo_timer > 0.0:
+		combo = mini(combo + 1, COMBO_MAX)
+	else:
+		combo = 1
+	combo_timer = COMBO_WINDOW
+	var earned := points * combo
+	score += earned
 	veggies_collected += 1
+	Sfx.collect(combo)
+	var color := Color(1.0, 0.85, 0.3) if combo < 2 else Color(1.0, 0.6, 0.2)
+	_popup("+%d" % earned if combo < 2 else "+%d  ×%d!" % [earned, combo],
+		pos + Vector3(0, 1.6, 0), color)
 	_update_hud()
 	if _autoplay:
-		print("[AUTOPLAY] veggie %d/%d collected — score=%d" % [veggies_collected, veggies_total, score])
+		print("[AUTOPLAY] veggie %d/%d collected — score=%d combo=%d" % [
+			veggies_collected, veggies_total, score, combo])
 	if veggies_collected >= veggies_total and state == State.PLAYING:
 		_all_veggies_saved()
+
+
+func _popup(text: String, at: Vector3, color: Color) -> void:
+	## A floating 3D label that rises and fades — score feedback where the
+	## veggie was, so combos read at a glance without touching the HUD.
+	var l := Label3D.new()
+	l.text = text
+	l.font_size = 56
+	l.modulate = color
+	l.outline_size = 14
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.pixel_size = 0.006
+	world.add_child(l)
+	l.global_position = at
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(l, "global_position:y", at.y + 1.5, 0.9)
+	tw.tween_property(l, "modulate:a", 0.0, 0.9).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(l.queue_free)
 
 
 func _all_veggies_saved() -> void:
@@ -261,28 +366,32 @@ func _all_veggies_saved() -> void:
 
 func bunny_reached() -> void:
 	## The player walked up to the bunny after rescuing every veggie.
+	## Brief thank-you moment — then straight on to the next level.
 	if state != State.PLAYING:
 		return
 	state = State.LEVEL_CLEAR
 	get_tree().paused = true
+	touch_layer.visible = false
 	score += lives * 100  # bonus for healthy hopping
 	_update_hud()
 	Sfx.clear()
-	var final := level_index + 1 >= VEGGIES_PER_LEVEL.size()
+	var final := level_index + 1 >= LEVEL_COUNT
 	if _autoplay:
 		print("[AUTOPLAY] bunny reached — level %d cleared! score=%d lives=%d" % [
 			level_index + 1, score, lives])
-		if final:
-			_after(0.8, show_win)
-		else:
-			_after(0.8, _next_level)
+		_after(0.6, func():
+			if final:
+				show_win()
+			else:
+				_next_level())
 		return
 	if final:
 		show_win()
 	else:
 		_set_overlay_panel("Thank you for helping me!",
-			"The bunny wiggles with joy — every veggie is back home! Healthy-hopper bonus +%d",
-			["Continue"], [_next_level])
+			"The bunny wiggles with joy — every veggie is back home!\nHealthy-hopper bonus +%d. On to level %d!" % [lives * 100, level_index + 2],
+			[], [])
+		_after(1.6, _next_level)
 
 
 func _next_level() -> void:
@@ -304,11 +413,90 @@ func show_win() -> void:
 		["Main Menu"], [show_menu])
 
 
+func player_fell(fell_pos: Vector3) -> void:
+	## The radish hit the ocean. Costs a life, but no restart: a little crane
+	## scoops the radish up and drops them back on the nearest island.
+	if state != State.PLAYING:
+		return
+	lives -= 1
+	_shake = 0.25
+	_update_hud()
+	if _autoplay:
+		print("[AUTOPLAY] splash! lives=%d — crane rescue at (%.1f, %.1f)" % [
+			lives, fell_pos.x, fell_pos.z])
+	Sfx.crane()
+	var crane := Crane.new()
+	crane.global_position = Vector3(fell_pos.x, Player.WATER_Y, fell_pos.z)
+	world.add_child(crane)
+	crane.rescue(player, _nearest_rescue_info(fell_pos))
+
+
+func _nearest_rescue_info(from: Vector3) -> Dictionary:
+	## Everything the crane needs to drop the radish back on the nearest
+	## island: the spot above the platform top, a water spot floated to the
+	## *side* of the platform (so the crane never passes through it), and the
+	## jib reach from that side spot to the platform centre. Falls back to the
+	## home island if anything goes wrong.
+	var best: StaticBody3D = null
+	var best_d := 1e18
+	for p in get_tree().get_nodes_in_group("platform"):
+		var d := Vector2(p.global_position.x - from.x,
+			p.global_position.z - from.z).length_squared()
+		if d < best_d:
+			best_d = d
+			best = p
+	if best == null:
+		return {"respawn": player.home,
+			"stand": Vector3(player.home.x + 5.0, Player.WATER_Y, player.home.z + 5.0),
+			"jib": 5.0 * sqrt(2.0)}
+	var size: Vector3 = best.get_meta("size", Vector3(5.0, 1.0, 5.0))
+	var respawn: Vector3 = best.get_meta("respawn_point",
+		best.global_position + Vector3(0, size.y / 2.0, 0))
+	# Approach from the side the radish fell off — straight beside the platform.
+	var dir := Vector2(from.x - best.global_position.x, from.z - best.global_position.z)
+	if dir.length_squared() < 0.0001:
+		dir = Vector2(0, 1)
+	dir = dir.normalized()
+	# Distance from the platform centre to its edge along `dir`, plus a gap
+	# so the pontoon and mast float clear of the island.
+	var reach := size.x / 2.0 * absf(dir.x) + size.z / 2.0 * absf(dir.y) + 2.2
+	var stand := Vector3(best.global_position.x + dir.x * reach,
+		Player.WATER_Y, best.global_position.z + dir.y * reach)
+	return {"respawn": respawn, "stand": stand, "jib": reach}
+
+
+func finish_rescue() -> void:
+	## Called by the crane once the radish is back on solid ground.
+	if lives <= 0:
+		state = State.GAME_OVER
+		get_tree().paused = true
+		touch_layer.visible = false
+		Sfx.game_over()
+		if _autoplay:
+			if _autoplay_attempts < 8:
+				_autoplay_attempts += 1
+				print("[AUTOPLAY] game over — retrying level %d (attempt %d)" % [
+					level_index + 1, _autoplay_attempts + 1])
+				_after(0.8, _retry_level)
+			else:
+				print("[AUTOPLAY] FAIL — too many game overs — DONE")
+				get_tree().quit(1)
+			return
+		_set_overlay_panel("Oh no!",
+			"The ocean is hungry! Even nine lives run out sometimes... The veggies still need you!",
+			["Try Again"], [_retry_level],
+			["Main Menu"], [show_menu])
+	elif _autoplay:
+		print("[AUTOPLAY] rescued by crane — back on the island, lives=%d" % lives)
+
+
 func player_hit() -> void:
 	if state != State.PLAYING:
 		return
 	lives -= 1
 	_shake = 0.35  # camera shake kick
+	combo = 0  # a pinch breaks the veggie chain
+	combo_timer = 0.0
 	if _autoplay:
 		print("[AUTOPLAY] ouch! lives=%d pos=%s" % [lives,
 			player.global_position if is_instance_valid(player) else "?"])
@@ -316,6 +504,7 @@ func player_hit() -> void:
 	if lives <= 0:
 		state = State.GAME_OVER
 		get_tree().paused = true
+		touch_layer.visible = false
 		Sfx.game_over()
 		if _autoplay:
 			if _autoplay_attempts < 8:
@@ -335,7 +524,7 @@ func player_hit() -> void:
 
 func _retry_level() -> void:
 	score = level_start_score
-	lives = 3
+	lives = MAX_LIVES
 	_start_level()
 
 
@@ -358,33 +547,42 @@ func _build_hud() -> void:
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(hud)
 
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 30)
-	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 20)
-	margin.add_theme_constant_override("margin_top", 16)
-	margin.add_theme_constant_override("margin_right", 20)
-	hud.add_child(margin)
-	margin.add_child(top)
+	# Top bar: level name, lives, veggies and score — all along the top edge.
+	var bar := PanelContainer.new()
+	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	bar.offset_left = 10
+	bar.offset_right = -10
+	bar.offset_top = 8
+	bar.offset_bottom = 72
+	hud.add_child(bar)
 
-	score_label = _make_label("Score: 0", 28, Color.WHITE)
-	top.add_child(score_label)
-	veggie_label = _make_label("Veggies: 0/0", 28, Color(1.0, 0.85, 0.3))
-	top.add_child(veggie_label)
-	lives_label = _make_label("Lives: ●●●", 28, Color(1.0, 0.45, 0.5))
-	top.add_child(lives_label)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 26)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	bar.add_child(row)
 
-	level_label = _make_label("", 22, Color(0.9, 0.95, 1.0))
+	level_label = _make_label("", 24, Color(0.9, 0.95, 1.0))
 	level_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	top.add_child(level_label)
+	row.add_child(level_label)
 
-	hint_label = _make_label("Move: WASD / Arrows    Jump: Space", 22, Color(1, 1, 1))
-	hint_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	lives_label = _make_label("Lives: ●●●●●●●●●", 26, Color(1.0, 0.45, 0.5))
+	row.add_child(lives_label)
+
+	veggie_label = _make_label("Veggies: 0/0", 26, Color(1.0, 0.85, 0.3))
+	row.add_child(veggie_label)
+
+	score_label = _make_label("Score: 0", 26, Color.WHITE)
+	row.add_child(score_label)
+
+	combo_label = _make_label("", 26, Color(1.0, 0.6, 0.2))
+	row.add_child(combo_label)
+
+	# Hint line just under the top bar.
+	hint_label = _make_label("", 22, Color(1, 1, 1))
+	hint_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_label.offset_top = -60
-	hint_label.offset_bottom = -20
+	hint_label.offset_top = 84
+	hint_label.offset_bottom = 118
 	hud.add_child(hint_label)
 
 
@@ -392,17 +590,29 @@ func _update_hud() -> void:
 	score_label.text = "Score: %d" % score
 	veggie_label.text = "Veggies: %d/%d" % [veggies_collected, veggies_total]
 	lives_label.text = "Lives: " + "●".repeat(maxi(lives, 0))
+	combo_label.text = "Combo ×%d!" % combo if combo >= 2 else ""
 	if level_index < LEVEL_NAMES.size():
 		level_label.text = "Level %d — %s" % [level_index + 1, LEVEL_NAMES[level_index]]
 
 
 func _show_hint() -> void:
-	hint_label.text = "Move: WASD / Arrows    Jump: Space"
+	if DisplayServer.is_touchscreen_available():
+		hint_label.text = "Drag the left side to move — tap JUMP to hop"
+	else:
+		hint_label.text = "Move: WASD / Arrows    Jump: Space"
 	hint_label.visible = true
 	hint_label.modulate.a = 1.0
 	_after(6.0, func():
 		var tw := create_tween()
 		tw.tween_property(hint_label, "modulate:a", 0.0, 1.5))
+
+
+func _build_touch_controls() -> void:
+	## Mobile controls: virtual joystick (bottom-left) + JUMP button
+	## (bottom-right). Only shown on touch devices.
+	touch_layer = TouchControls.new()
+	add_child(touch_layer)
+	touch_layer.visible = false
 
 
 func _build_overlay() -> void:
@@ -414,6 +624,7 @@ func _build_overlay() -> void:
 	var dim := ColorRect.new()
 	dim.color = Color(0.05, 0.1, 0.2, 0.55)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP  # block touch controls while paused
 	overlay.add_child(dim)
 
 	var center := CenterContainer.new()
@@ -442,6 +653,7 @@ func _build_overlay() -> void:
 
 func _set_overlay_panel(title: String, text: String, buttons: Array, callbacks: Array,
 		button2_texts: Array = [], button2_callbacks: Array = []) -> void:
+	overlay.visible = true
 	for c in overlay_buttons.get_children():
 		c.queue_free()
 	overlay_title.text = title
@@ -470,7 +682,7 @@ func _run_autoplay() -> void:
 
 func _autoplay_tick(delta: float) -> void:
 	_autoplay_time += delta
-	if _autoplay_time > 180.0:
+	if _autoplay_time > 480.0:
 		print("[AUTOPLAY] TIMEOUT after %.0fs — FAIL — DONE" % _autoplay_time)
 		get_tree().quit(1)
 		return
@@ -521,6 +733,20 @@ func _autoplay_tick(delta: float) -> void:
 		_autoplay_last_pos = player.global_position
 		_autoplay_stuck_check = 0.0
 
+	# Watch out for pinchy crabs: hop over any crab nearby (crabs are slow and
+	# visible, so a human simply waits or hops — the radish does the same).
+	var hazard_ahead := false
+	if player.is_on_floor() and dir != Vector3.ZERO:
+		for c in get_tree().get_nodes_in_group("hazard"):
+			if not is_instance_valid(c):
+				continue
+			var to_c: Vector3 = c.global_position - player.global_position
+			to_c.y = 0
+			var dist := to_c.length()
+			if dist < 3.2 and to_c.normalized().dot(dir) > -0.1:
+				hazard_ahead = true
+				break
+
 	# Jump decisions.
 	var jump := false
 	if player.is_on_floor():
@@ -531,6 +757,8 @@ func _autoplay_tick(delta: float) -> void:
 		if _autoplay_stuck:
 			jump = true
 			dir = dir.rotated(Vector3.UP, 1.0)  # wiggle free
+		elif hazard_ahead:
+			jump = true  # crab in the way — hop right over it.
 		elif near < -1e8 and (mid > -1e8 or far > -1e8):
 			jump = true  # cliff ahead, ground within hop range — hop across!
 		elif near > feet_y + 0.35 and horiz.length() < 4.5:

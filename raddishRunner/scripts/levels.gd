@@ -1,17 +1,42 @@
 class_name Levels
 extends RefCounted
-## Builds the two levels: Sunny Sprout Meadow and Wiggly Windy Ridge.
+## Builds all ten levels. Levels 1-2 are handcrafted (Sunny Sprout Meadow and
+## Wiggly Windy Ridge); levels 3-10 are generated procedurally from a fixed
+## seed, so every playthrough gets the same fair, gradually harder islands.
+
+const CrabScript := preload("res://scripts/crab.gd")
+
+const PALETTES: Array[Color] = [
+	Color(0.45, 0.78, 0.32),  # 1: meadow green
+	Color(0.62, 0.72, 0.55),  # 2: ridge stone
+	Color(0.93, 0.83, 0.55),  # 3: sunny sand
+	Color(0.95, 0.55, 0.50),  # 4: coral
+	Color(0.35, 0.62, 0.42),  # 5: moss
+	Color(0.96, 0.72, 0.45),  # 6: sunset
+	Color(0.72, 0.86, 0.92),  # 7: foam
+	Color(0.62, 0.66, 0.92),  # 8: starlit sky
+	Color(0.42, 0.76, 0.82),  # 9: wavy teal
+	Color(0.95, 0.95, 1.00),  # 10: cloud white
+]
 
 static func build(level_index: int, world: Node3D, game: Node) -> Dictionary:
 	match level_index:
 		0:
 			return _build_meadow(world)
-		_:
+		1:
 			return _build_ridge(world)
+		_:
+			return _build_procedural(level_index, world)
 
 
 static func make_platform(pos: Vector3, size: Vector3, top_color: Color) -> StaticBody3D:
 	var body := StaticBody3D.new()
+	# Tagged so the game can find the nearest island when the radish splashes.
+	body.add_to_group("platform")
+	# Top-center of the collision box — where a rescued radish gets dropped.
+	body.set_meta("respawn_point", pos + Vector3(0, size.y / 2.0, 0))
+	# Footprint, so the crane knows how far to the side it must float.
+	body.set_meta("size", size)
 
 	var dirt_mat := StandardMaterial3D.new()
 	dirt_mat.albedo_color = Color(0.55, 0.38, 0.25)
@@ -136,6 +161,12 @@ static func _build_ridge(world: Node3D) -> Dictionary:
 		if i % 3 == 0:
 			_decorate(world, spots[i] + Vector3(1.3, 0.5, -1.2))
 
+	# One pinchy crab guards the middle of the ridge — a first taste of danger
+	# that is easy to hop over. It stays leashed to its patch of the island.
+	var crab := CrabScript.new()
+	crab.position = Vector3(-3.6, 2.9, -6.2)
+	world.add_child(crab)
+
 	var kinds := ["carrot", "tomato", "corn", "eggplant"]
 	var veggie_spots := [
 		Vector3(4, 1.9, 7),
@@ -164,6 +195,90 @@ static func _build_ridge(world: Node3D) -> Dictionary:
 	r2.position = Vector3(1.5, 4.6, -12.5)
 	world.add_child(r2)
 
+	player.home = start
+	return {"player": player, "start": start, "veggies": count}
+
+
+# ---------------------------------------------------------------- Generated levels (3-10)
+
+static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 424242 + level_index * 9781  # fixed seed — same level every time
+
+	var player := Player.new()
+	player.name = "Player"
+	world.add_child(player)
+
+	var grass := PALETTES[level_index % PALETTES.size()]
+	var platform_count := 9 + (level_index - 2) / 2
+	var veg_count := clampi(6 + (level_index - 2) / 3, 6, 9)
+
+	# A winding path of islands heading -Z, gently climbing. Gaps stay well
+	# inside the radish's hop range (speed 7, jump 10 → ~5.8 m of air time),
+	# and platforms stay generous so the climb is cozy, not precision.
+	var pos := Vector3(0, 0, 10 + level_index)
+	var spots: Array[Vector3] = [pos]
+	var side_sign := 1.0 if rng.randf() < 0.5 else -1.0
+	for i in platform_count - 1:
+		var dz := -(4.6 + rng.randf() * 1.1)
+		var dx := rng.randf_range(0.8, 2.0) * side_sign
+		side_sign = -side_sign
+		pos += Vector3(dx, rng.randf_range(0.3, 0.75), dz)
+		spots.append(pos)
+
+	var widths: Array[float] = []
+	for i in platform_count:
+		var w := 6.5 if i == 0 else clampf(rng.randf_range(5.2, 6.2) - level_index * 0.10, 4.4, 6.2)
+		if i == platform_count - 1:
+			w += 1.5  # the bunny's island is extra roomy — a forgiving goal.
+		widths.append(w)
+		world.add_child(make_platform(spots[i], Vector3(w, 1.0, w), grass))
+
+	# Veggies spread evenly along the path — the final island is saved for
+	# the bunny. No tricky side jumps: the zig-zag climb is the challenge.
+	var kinds := ["carrot", "tomato", "corn", "eggplant"]
+	var count := 0
+	for i in range(1, mini(veg_count + 1, platform_count - 1)):
+		var veg := Veggie.new()
+		veg.kind = kinds[count % kinds.size()]
+		veg.position = spots[i] + Vector3(rng.randf_range(-0.6, 0.6), 1.2, rng.randf_range(-0.6, 0.6))
+		world.add_child(veg)
+		count += 1
+
+	# Decorations every third island.
+	for i in platform_count:
+		if i % 3 == 0:
+			_decorate(world, spots[i] + Vector3(1.4, 0.5, -1.0))
+
+	# Pinchy crabs guard the late islands — never on the start island, the
+	# bunny's island, or an island that already has a veggie on it (no forced
+	# contact), and leashed so they can never wander off the edge.
+	var crab_count := mini(1 + (level_index - 2) / 3, 3)
+	var crab_islands: Array[int] = []
+	for i in range(mini(veg_count + 1, platform_count - 1), platform_count - 1):
+		crab_islands.append(i)
+	for i in range(crab_islands.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp: int = crab_islands[i]
+		crab_islands[i] = crab_islands[j]
+		crab_islands[j] = tmp
+	for k in mini(crab_count, crab_islands.size()):
+		var i: int = crab_islands[k]
+		# Keep the crab's whole patch on the island: placement radius plus
+		# leash must fit inside the platform half-width.
+		var lim := maxf(0.3, widths[i] / 2.0 - CrabScript.LEASH - 0.5)
+		var ang := rng.randf() * TAU
+		var r := rng.randf_range(0.2, lim)
+		var crab := CrabScript.new()
+		crab.position = spots[i] + Vector3(sin(ang) * r, 0.5, cos(ang) * r)
+		world.add_child(crab)
+
+	# The goal bunny waits on the final island.
+	var rabbit := Rabbit.new()
+	rabbit.position = spots[platform_count - 1] + Vector3(0, 1.4, 0)
+	world.add_child(rabbit)
+
+	var start := spots[0] + Vector3(0, 1.4, 0)
 	player.home = start
 	return {"player": player, "start": start, "veggies": count}
 
