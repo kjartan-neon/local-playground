@@ -80,3 +80,44 @@ static func rock(rng: RandomNumberGenerator) -> Node3D:
 	var root := Node3D.new()
 	root.add_child(m)
 	return root
+
+
+static func mushroom(rng: RandomNumberGenerator) -> Node3D:
+	## A tiny toadstool: cream stem, red cap, white speckles.
+	var root := Node3D.new()
+
+	var stem := CylinderMesh.new()
+	stem.top_radius = 0.05
+	stem.bottom_radius = 0.065
+	stem.height = 0.16
+	var sm := MeshInstance3D.new()
+	sm.mesh = stem
+	sm.material_override = mat(Color(0.95, 0.92, 0.82))
+	sm.position = Vector3(0, 0.08, 0)
+	root.add_child(sm)
+
+	var cap := SphereMesh.new()
+	cap.radius = 0.14
+	cap.height = 0.18
+	var cm := MeshInstance3D.new()
+	cm.mesh = cap
+	var red := rng.randf() < 0.7
+	cm.material_override = mat(Color(0.85, 0.2, 0.15) if red else Color(0.9, 0.65, 0.25), 0.6)
+	cm.position = Vector3(0, 0.17, 0)
+	root.add_child(cm)
+
+	# White speckles on the cap.
+	for i in 3:
+		var dot := SphereMesh.new()
+		dot.radius = 0.025
+		dot.height = 0.03
+		var dm := MeshInstance3D.new()
+		dm.mesh = dot
+		dm.material_override = mat(Color.WHITE, 0.5)
+		var ang := rng.randf() * TAU
+		var r := rng.randf_range(0.03, 0.09)
+		dm.position = Vector3(sin(ang) * r, 0.235, cos(ang) * r)
+		root.add_child(dm)
+
+	root.scale = Vector3.ONE * rng.randf_range(0.8, 1.3)
+	return root
