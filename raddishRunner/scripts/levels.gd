@@ -120,6 +120,7 @@ static func _build_meadow(world: Node3D) -> Dictionary:
 	_scatter_rocks(world, Vector3(-5.5, 0.5, 2), 4.0, tuft_rng, 2)
 	_scatter_mushrooms(world, Vector3(-5.5, 0.5, 2), 4.0, tuft_rng, 2)
 	_add_butterflies(world, spots, tuft_rng, 3)
+	_place_pond(world, spots[0], Vector3(-1.6, 0.5, 1.4), tuft_rng)
 
 	var kinds := ["carrot", "tomato", "corn", "eggplant"]
 	var veggie_spots := [
@@ -302,6 +303,7 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 	_add_butterflies(world, spots, tuft_rng, mini(2 + level_index / 4, 3))
 	if level_index in [5, 7]:
 		_add_fireflies(world, spots, tuft_rng, 5)
+	_place_pond(world, spots[0], Vector3(-1.5, 0.5, 1.3), tuft_rng)
 
 	# Pinchy crabs guard the late islands — never on the start island, the
 	# bunny's island, or an island that already has a veggie on it (no forced
@@ -444,6 +446,14 @@ static func _add_fireflies(world: Node3D, spots: Array[Vector3],
 		f.position = spots[s] + Vector3(rng.randf_range(-1.5, 1.5), 1.3, rng.randf_range(-1.5, 1.5))
 		f.radius = rng.randf_range(0.7, 1.4)
 		world.add_child(f)
+
+
+static func _place_pond(world: Node3D, center: Vector3, offset: Vector3,
+		rng: RandomNumberGenerator) -> void:
+	## A lily pond tucked into one corner of an island.
+	var pond := NatureScript.pond(rng)
+	pond.position = center + offset
+	world.add_child(pond)
 
 
 static func _decorate(world: Node3D, at: Vector3, kind := "") -> void:

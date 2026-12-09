@@ -289,3 +289,74 @@ static func firefly(rng: RandomNumberGenerator) -> Node3D:
 	gm.material_override = m
 	root.add_child(gm)
 	return root
+
+
+static func pond(rng: RandomNumberGenerator) -> Node3D:
+	## A tiny decorative pond: shimmering water, two lily pads, and cattail
+	## reeds at the edge. Purely visual — the radish hops right over it.
+	var root := Node3D.new()
+
+	var water := CylinderMesh.new()
+	water.top_radius = 0.95
+	water.bottom_radius = 0.95
+	water.height = 0.05
+	var wm := MeshInstance3D.new()
+	wm.mesh = water
+	var wmat := StandardMaterial3D.new()
+	wmat.albedo_color = Color(0.35, 0.65, 0.85, 0.72)
+	wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wmat.roughness = 0.15
+	wm.material_override = wmat
+	wm.position = Vector3(0, 0.03, 0)
+	root.add_child(wm)
+
+	# Two lily pads, one with a flower on top.
+	var pad_mat := mat(Color(0.3, 0.6, 0.3), 0.7)
+	for i in 2:
+		var pad := CylinderMesh.new()
+		pad.top_radius = 0.24
+		pad.bottom_radius = 0.24
+		pad.height = 0.035
+		var pm := MeshInstance3D.new()
+		pm.mesh = pad
+		pm.material_override = pad_mat
+		var ang := rng.randf() * TAU
+		var r := rng.randf_range(0.25, 0.55)
+		pm.position = Vector3(sin(ang) * r, 0.07, cos(ang) * r)
+		root.add_child(pm)
+		if i == 0:
+			var bloom := SphereMesh.new()
+			bloom.radius = 0.08
+			bloom.height = 0.12
+			var bm := MeshInstance3D.new()
+			bm.mesh = bloom
+			bm.material_override = mat(Color(1.0, 0.75, 0.85), 0.5)
+			bm.position = pm.position + Vector3(0.05, 0.06, 0)
+			root.add_child(bm)
+
+	# Cattail reeds at the pond's edge.
+	var reed_mat := mat(Color(0.4, 0.55, 0.3))
+	var tail_mat := mat(Color(0.45, 0.3, 0.18))
+	for i in 3:
+		var ang := rng.randf() * TAU
+		var h := 0.5 + rng.randf() * 0.25
+		var reed := CylinderMesh.new()
+		reed.top_radius = 0.02
+		reed.bottom_radius = 0.028
+		reed.height = h
+		var rm := MeshInstance3D.new()
+		rm.mesh = reed
+		rm.material_override = reed_mat
+		rm.position = Vector3(sin(ang) * 0.85, h / 2.0, cos(ang) * 0.85)
+		rm.rotation.z = rng.randf_range(-0.1, 0.1)
+		root.add_child(rm)
+		var tail := CylinderMesh.new()
+		tail.top_radius = 0.045
+		tail.bottom_radius = 0.045
+		tail.height = 0.14
+		var tm := MeshInstance3D.new()
+		tm.mesh = tail
+		tm.material_override = tail_mat
+		tm.position = rm.position + Vector3(0, h / 2.0 + 0.05, 0)
+		root.add_child(tm)
+	return root
