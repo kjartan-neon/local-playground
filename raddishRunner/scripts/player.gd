@@ -1,0 +1,240 @@
+class_name Player
+extends CharacterBody3D
+## The playable radish. Hops around, collects veggies, dodges the Evil Rabbit.
+
+const SPEED := 7.0
+const ACCEL := 12.0
+const JUMP_VELOCITY := 10.0
+const GRAVITY := 24.0
+
+var camera: Camera3D
+var invincible_for := 0.0
+var home := Vector3.ZERO
+var _debug_dir := Vector3.ZERO
+var _debug_jump := false
+var _hop_squash := 0.0
+
+var model: Node3D
+
+
+func _ready() -> void:
+	add_to_group("player")
+	model = make_model()
+	add_child(model)
+
+	# Forgiving hitbox.
+	var shape := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.4
+	capsule.height = 1.2
+	shape.shape = capsule
+	shape.position = Vector3(0, 0.6, 0)
+	add_child(shape)
+
+	# Sensor area so we can touch veggies and hazards.
+	var sensor := Area3D.new()
+	sensor.add_to_group("player")
+	sensor.monitoring = true
+	var sshape := CollisionShape3D.new()
+	var scap := CapsuleShape3D.new()
+	scap.radius = 0.5
+	scap.height = 1.4
+	sshape.shape = scap
+	sshape.position = Vector3(0, 0.7, 0)
+	sensor.add_child(sshape)
+	sensor.area_entered.connect(_on_area_entered)
+	add_child(sensor)
+
+
+func _physics_process(delta: float) -> void:
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+
+	# Desired horizontal movement direction in world space.
+	var wish := Vector3.ZERO
+	if _debug_dir != Vector3.ZERO:
+		# Debug / autoplay input is already a world-space direction.
+		wish = Vector3(_debug_dir.x, 0, _debug_dir.z).normalized()
+	elif camera:
+		# Note: get_vector's 3rd arg is the *negative* Y axis, so "move_back"
+		# goes there — that makes W / Up point forward (away from the camera).
+		var input_dir := Input.get_vector("move_left", "move_right", "move_back", "move_forward")
+		if input_dir != Vector2.ZERO:
+			var fwd := -camera.global_basis.z
+			var right := camera.global_basis.x
+			fwd.y = 0
+			right.y = 0
+			fwd = fwd.normalized()
+			right = right.normalized()
+			wish = (right * input_dir.x + fwd * input_dir.y).normalized()
+
+	if wish != Vector3.ZERO:
+		var target := wish * SPEED
+		velocity.x = move_toward(velocity.x, target.x, ACCEL * delta)
+		velocity.z = move_toward(velocity.z, target.z, ACCEL * delta)
+		# Face movement direction smoothly.
+		var yaw := atan2(wish.x, wish.z)
+		rotation.y = lerpf(rotation.y, yaw, 12.0 * delta)
+	else:
+		velocity.x = move_toward(velocity.x, 0, ACCEL * delta)
+		velocity.z = move_toward(velocity.z, 0, ACCEL * delta)
+
+	var jump := _debug_jump or Input.is_action_just_pressed("jump")
+	if jump and is_on_floor():
+		velocity.y = JUMP_VELOCITY
+		_hop_squash = 1.0
+		Sfx.jump()
+		_spawn_dust()
+	_debug_dir = Vector3.ZERO
+	_debug_jump = false
+
+	move_and_slide()
+
+	# Fell off the world? Gentle respawn, costs a life.
+	if global_position.y < -10.0:
+		global_position = home
+		velocity = Vector3.ZERO
+		invincible_for = 1.5
+		Sfx.fall()
+		var game := get_tree().get_first_node_in_group("game")
+		if game:
+			game.player_hit()
+
+	if invincible_for > 0:
+		invincible_for -= delta
+		# Blink while invincible.
+		model.visible = int(Time.get_ticks_msec() / 100.0) % 2 == 0
+	elif not model.visible:
+		model.visible = true
+
+	# Juicy squash & stretch.
+	_hop_squash = maxf(_hop_squash - delta * 4.0, 0.0)
+	var squash := 1.0 + _hop_squash * 0.25
+	model.scale = Vector3(squash, 2.0 - squash, squash)
+
+
+func set_debug_input(dir: Vector3, jump: bool) -> void:
+	_debug_dir = dir
+	_debug_jump = jump
+
+
+func _spawn_dust() -> void:
+	## Little puff of dust where the radish hopped off.
+	var p := GPUParticles3D.new()
+	p.top_level = true  # stays in world space while the radish flies on
+	p.amount = 10
+	p.lifetime = 0.4
+	p.one_shot = true
+	p.explosiveness = 1.0
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.06
+	mesh.height = 0.12
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.95, 0.92, 0.85)
+	p.draw_pass_1 = mesh
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 80.0
+	pm.initial_velocity_min = 0.8
+	pm.initial_velocity_max = 1.8
+	pm.gravity = Vector3(0, -3.0, 0)
+	pm.scale_min = 0.6
+	pm.scale_max = 1.4
+	p.process_material = pm
+	p.finished.connect(p.queue_free)
+	add_child(p)
+	p.global_position = global_position + Vector3(0, 0.05, 0)
+
+
+static func make_model() -> Node3D:
+	## Builds the cute radish visual. Reused for the menu preview too.
+	var root := Node3D.new()
+	root.name = "Model"
+
+	var body_mat := _mat(Color(0.85, 0.25, 0.45))
+	var body := SphereMesh.new()
+	body.radius = 0.45
+	body.height = 0.9
+	var body_mesh := MeshInstance3D.new()
+	body_mesh.mesh = body
+	body_mesh.material_override = body_mat
+	body_mesh.position = Vector3(0, 0.55, 0)
+	root.add_child(body_mesh)
+
+	# Little root tail at the bottom.
+	var tail := CylinderMesh.new()
+	tail.top_radius = 0.22
+	tail.bottom_radius = 0.0
+	tail.height = 0.45
+	var tail_mesh := MeshInstance3D.new()
+	tail_mesh.mesh = tail
+	tail_mesh.material_override = _mat(Color(0.95, 0.8, 0.85))
+	tail_mesh.position = Vector3(0, 0.12, 0)
+	tail_mesh.rotation_degrees.x = 180
+	root.add_child(tail_mesh)
+
+	# Leafy top.
+	for i in 3:
+		var leaf := SphereMesh.new()
+		leaf.radius = 0.16
+		leaf.height = 0.42
+		var leaf_mesh := MeshInstance3D.new()
+		leaf_mesh.mesh = leaf
+		leaf_mesh.material_override = _mat(Color(0.3, 0.75, 0.3))
+		var ang := i * TAU / 3.0
+		leaf_mesh.position = Vector3(sin(ang) * 0.14, 1.12, cos(ang) * 0.14)
+		leaf_mesh.rotation_degrees = Vector3(cos(ang) * 25, 0, -sin(ang) * 25)
+		root.add_child(leaf_mesh)
+
+	# Eyes and smile.
+	for side in [-1, 1]:
+		var eye := SphereMesh.new()
+		eye.radius = 0.09
+		eye.height = 0.18
+		var eye_mesh := MeshInstance3D.new()
+		eye_mesh.mesh = eye
+		eye_mesh.material_override = _mat(Color.WHITE)
+		eye_mesh.position = Vector3(side * 0.16, 0.68, 0.38)
+		root.add_child(eye_mesh)
+
+		var pupil := SphereMesh.new()
+		pupil.radius = 0.045
+		pupil.height = 0.09
+		var pupil_mesh := MeshInstance3D.new()
+		pupil_mesh.mesh = pupil
+		pupil_mesh.material_override = _mat(Color(0.1, 0.1, 0.15))
+		pupil_mesh.position = Vector3(side * 0.16, 0.68, 0.45)
+		root.add_child(pupil_mesh)
+
+	var mouth := TorusMesh.new()
+	mouth.inner_radius = 0.05
+	mouth.outer_radius = 0.09
+	var mouth_mesh := MeshInstance3D.new()
+	mouth_mesh.mesh = mouth
+	mouth_mesh.material_override = _mat(Color(0.1, 0.1, 0.15))
+	mouth_mesh.position = Vector3(0, 0.48, 0.42)
+	mouth_mesh.rotation_degrees.x = 90
+	root.add_child(mouth_mesh)
+
+	return root
+
+
+static func _mat(color: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = 0.6
+	return m
+
+
+func _on_area_entered(area: Area3D) -> void:
+	if area.is_in_group("hazard") and invincible_for <= 0:
+		Sfx.hit()
+		var game := get_tree().get_first_node_in_group("game")
+		if game:
+			game.player_hit()
+		# Bounce back a little so it feels fair, not punishing.
+		invincible_for = 1.5
+		var away := (global_position - area.global_position)
+		away.y = 0
+		if away.length() > 0.01:
+			velocity = away.normalized() * 6.0 + Vector3.UP * 6.0
