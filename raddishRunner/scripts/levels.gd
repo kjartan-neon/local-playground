@@ -402,29 +402,8 @@ static func _decorate(world: Node3D, at: Vector3) -> void:
 	var tree := Node3D.new()
 	tree.position = at
 
-	var trunk_mat := StandardMaterial3D.new()
-	trunk_mat.albedo_color = Color(0.45, 0.3, 0.2)
-
-	var trunk := CylinderMesh.new()
-	trunk.top_radius = 0.12
-	trunk.bottom_radius = 0.16
-	trunk.height = 1.2
-	var tm := MeshInstance3D.new()
-	tm.mesh = trunk
-	tm.material_override = trunk_mat
-	tm.position = Vector3(0, 0.6, 0)
-	tree.add_child(tm)
-
-	var crown := SphereMesh.new()
-	crown.radius = 0.7
-	crown.height = 1.4
-	var cm := MeshInstance3D.new()
-	cm.mesh = crown
-	var leaf_mat := StandardMaterial3D.new()
-	leaf_mat.albedo_color = Color(0.3, 0.7 + randf() * 0.15, 0.3)
-	cm.material_override = leaf_mat
-	cm.position = Vector3(0, 1.5, 0)
-	tree.add_child(cm)
+	# Mix of tree types so no two islands look quite the same.
+	_build_tree(tree, "birch" if randf() < 0.4 else "round")
 
 	# A few flowers around the base.
 	for i in 4:
@@ -442,3 +421,61 @@ static func _decorate(world: Node3D, at: Vector3) -> void:
 		tree.add_child(fm)
 
 	world.add_child(tree)
+
+
+static func _build_tree(tree: Node3D, kind: String) -> void:
+	if kind == "birch":
+		# Pale trunk with dark speckles and a lighter, double-ball crown.
+		var trunk := CylinderMesh.new()
+		trunk.top_radius = 0.1
+		trunk.bottom_radius = 0.14
+		trunk.height = 1.3
+		var tm := MeshInstance3D.new()
+		tm.mesh = trunk
+		tm.material_override = NatureScript.mat(Color(0.9, 0.88, 0.82), 0.75)
+		tm.position = Vector3(0, 0.65, 0)
+		tree.add_child(tm)
+
+		var speck_mat := NatureScript.mat(Color(0.35, 0.32, 0.3), 0.8)
+		for i in 4:
+			var speck := BoxMesh.new()
+			speck.size = Vector3(0.07, 0.035, 0.02)
+			var sm := MeshInstance3D.new()
+			sm.mesh = speck
+			sm.material_override = speck_mat
+			var ang := randf() * TAU
+			sm.position = Vector3(sin(ang) * 0.12, 0.3 + i * 0.25, cos(ang) * 0.12)
+			sm.rotation.y = -ang
+			tree.add_child(sm)
+
+		var leaf_mat := NatureScript.mat(Color(0.5, 0.78, 0.35))
+		for i in 2:
+			var crown := SphereMesh.new()
+			crown.radius = 0.55 - i * 0.12
+			crown.height = crown.radius * 2.0
+			var cm := MeshInstance3D.new()
+			cm.mesh = crown
+			cm.material_override = leaf_mat
+			cm.position = Vector3(0.12 * i, 1.45 + i * 0.45, -0.1 * i)
+			tree.add_child(cm)
+	else:
+		# The classic round crown on a sturdy brown trunk.
+		var trunk_mat := NatureScript.mat(Color(0.45, 0.3, 0.2))
+		var trunk := CylinderMesh.new()
+		trunk.top_radius = 0.12
+		trunk.bottom_radius = 0.16
+		trunk.height = 1.2
+		var tm := MeshInstance3D.new()
+		tm.mesh = trunk
+		tm.material_override = trunk_mat
+		tm.position = Vector3(0, 0.6, 0)
+		tree.add_child(tm)
+
+		var crown := SphereMesh.new()
+		crown.radius = 0.7
+		crown.height = 1.4
+		var cm := MeshInstance3D.new()
+		cm.mesh = crown
+		cm.material_override = NatureScript.mat(Color(0.3, 0.7 + randf() * 0.15, 0.3))
+		cm.position = Vector3(0, 1.5, 0)
+		tree.add_child(cm)
