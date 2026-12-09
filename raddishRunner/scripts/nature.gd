@@ -28,3 +28,39 @@ static func grass_tuft(rng: RandomNumberGenerator) -> Node3D:
 		bm.rotation.z = rng.randf_range(-0.3, 0.3)
 		root.add_child(bm)
 	return root
+
+
+static func flower(rng: RandomNumberGenerator, color: Color) -> Node3D:
+	## A single wildflower: slim green stem with a round colored bloom.
+	var root := Node3D.new()
+	var stem := CylinderMesh.new()
+	stem.top_radius = 0.02
+	stem.bottom_radius = 0.025
+	stem.height = 0.3
+	var sm := MeshInstance3D.new()
+	sm.mesh = stem
+	sm.material_override = mat(Color(0.28, 0.55, 0.25))
+	sm.position = Vector3(0, 0.15, 0)
+	root.add_child(sm)
+
+	var bloom := SphereMesh.new()
+	bloom.radius = 0.09
+	bloom.height = 0.14
+	var bm := MeshInstance3D.new()
+	bm.mesh = bloom
+	bm.material_override = mat(color, 0.6)
+	bm.position = Vector3(0, 0.34, 0)
+	root.add_child(bm)
+	return root
+
+
+static func flower_patch(rng: RandomNumberGenerator, count: int) -> Node3D:
+	## A loose little patch of wildflowers in mixed colors.
+	var root := Node3D.new()
+	var colors := [Color(1.0, 0.55, 0.65), Color(1.0, 0.8, 0.25),
+		Color(0.7, 0.55, 1.0), Color(1.0, 0.45, 0.35), Color(1.0, 0.95, 0.5)]
+	for i in count:
+		var f := flower(rng, colors[rng.randi_range(0, colors.size() - 1)])
+		f.position = Vector3(rng.randf_range(-0.55, 0.55), 0.0, rng.randf_range(-0.55, 0.55))
+		root.add_child(f)
+	return root

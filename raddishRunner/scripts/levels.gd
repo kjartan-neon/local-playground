@@ -110,7 +110,9 @@ static func _build_meadow(world: Node3D) -> Dictionary:
 	tuft_rng.seed = 777001
 	for i in spots.size():
 		_scatter_tufts(world, spots[i], 7.0 if i == 0 else 5.5, tuft_rng, 9)
+		_scatter_flowers(world, spots[i], 7.0 if i == 0 else 5.5, tuft_rng)
 	_scatter_tufts(world, Vector3(-5.5, 0.5, 2), 4.0, tuft_rng, 5)
+	_scatter_flowers(world, Vector3(-5.5, 0.5, 2), 4.0, tuft_rng)
 
 	var kinds := ["carrot", "tomato", "corn", "eggplant"]
 	var veggie_spots := [
@@ -173,6 +175,7 @@ static func _build_ridge(world: Node3D) -> Dictionary:
 	tuft_rng.seed = 777002
 	for i in spots.size():
 		_scatter_tufts(world, spots[i], 6.0 if i == 0 else 4.2, tuft_rng, 7)
+		_scatter_flowers(world, spots[i], 6.0 if i == 0 else 4.2, tuft_rng)
 
 	# One pinchy crab guards the middle of the ridge — a first taste of danger
 	# that is easy to hop over. It stays leashed to its patch of the island.
@@ -267,6 +270,7 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 	tuft_rng.seed = 777003 + level_index
 	for i in platform_count:
 		_scatter_tufts(world, spots[i], widths[i], tuft_rng, 8)
+		_scatter_flowers(world, spots[i], widths[i], tuft_rng)
 
 	# Pinchy crabs guard the late islands — never on the start island, the
 	# bunny's island, or an island that already has a veggie on it (no forced
@@ -313,6 +317,17 @@ static func _scatter_tufts(world: Node3D, center: Vector3, width: float,
 		var tuft := NatureScript.grass_tuft(rng)
 		tuft.position = center + Vector3(sin(ang) * r, 0.5, cos(ang) * r)
 		world.add_child(tuft)
+
+
+static func _scatter_flowers(world: Node3D, center: Vector3, width: float,
+		rng: RandomNumberGenerator) -> void:
+	## One loose patch of wildflowers somewhere on the island.
+	var r_max := maxf(0.4, width / 2.0 - 0.6)
+	var ang := rng.randf() * TAU
+	var r := sqrt(rng.randf()) * r_max
+	var patch := NatureScript.flower_patch(rng, rng.randi_range(3, 5))
+	patch.position = center + Vector3(sin(ang) * r, 0.5, cos(ang) * r)
+	world.add_child(patch)
 
 
 static func _decorate(world: Node3D, at: Vector3) -> void:
