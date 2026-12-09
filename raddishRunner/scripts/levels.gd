@@ -113,6 +113,8 @@ static func _build_meadow(world: Node3D) -> Dictionary:
 		_scatter_flowers(world, spots[i], 7.0 if i == 0 else 5.5, tuft_rng)
 		_scatter_rocks(world, spots[i], 7.0 if i == 0 else 5.5, tuft_rng, 3)
 		_scatter_mushrooms(world, spots[i], 7.0 if i == 0 else 5.5, tuft_rng, 3)
+		if i % 2 == 0:
+			_place_bushes(world, spots[i], 7.0 if i == 0 else 5.5, tuft_rng, 2)
 	_scatter_tufts(world, Vector3(-5.5, 0.5, 2), 4.0, tuft_rng, 5)
 	_scatter_flowers(world, Vector3(-5.5, 0.5, 2), 4.0, tuft_rng)
 	_scatter_rocks(world, Vector3(-5.5, 0.5, 2), 4.0, tuft_rng, 2)
@@ -182,6 +184,8 @@ static func _build_ridge(world: Node3D) -> Dictionary:
 		_scatter_flowers(world, spots[i], 6.0 if i == 0 else 4.2, tuft_rng)
 		_scatter_rocks(world, spots[i], 6.0 if i == 0 else 4.2, tuft_rng, 3)
 		_scatter_mushrooms(world, spots[i], 6.0 if i == 0 else 4.2, tuft_rng, 2)
+		if i % 3 == 1:
+			_place_bushes(world, spots[i], 6.0 if i == 0 else 4.2, tuft_rng, 1)
 
 	# One pinchy crab guards the middle of the ridge — a first taste of danger
 	# that is easy to hop over. It stays leashed to its patch of the island.
@@ -279,6 +283,8 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 		_scatter_flowers(world, spots[i], widths[i], tuft_rng)
 		_scatter_rocks(world, spots[i], widths[i], tuft_rng, 3)
 		_scatter_mushrooms(world, spots[i], widths[i], tuft_rng, 2)
+		if i % 2 == 1 and i < platform_count - 1:
+			_place_bushes(world, spots[i], widths[i], tuft_rng, 1)
 
 	# Pinchy crabs guard the late islands — never on the start island, the
 	# bunny's island, or an island that already has a veggie on it (no forced
@@ -364,6 +370,18 @@ static func _scatter_mushrooms(world: Node3D, center: Vector3, width: float,
 		mush.position = center + Vector3(
 			bx + rng.randf_range(-0.3, 0.3), 0.5, bz + rng.randf_range(-0.3, 0.3))
 		world.add_child(mush)
+
+
+static func _place_bushes(world: Node3D, center: Vector3, width: float,
+		rng: RandomNumberGenerator, count: int) -> void:
+	## Berry bushes in the quieter corners of an island.
+	var r_max := maxf(0.5, width / 2.0 - 0.6)
+	for i in count:
+		var ang := rng.randf() * TAU
+		var r := r_max * rng.randf_range(0.4, 0.95)
+		var bush := NatureScript.berry_bush(rng)
+		bush.position = center + Vector3(sin(ang) * r, 0.5, cos(ang) * r)
+		world.add_child(bush)
 
 
 static func _decorate(world: Node3D, at: Vector3) -> void:

@@ -121,3 +121,37 @@ static func mushroom(rng: RandomNumberGenerator) -> Node3D:
 
 	root.scale = Vector3.ONE * rng.randf_range(0.8, 1.3)
 	return root
+
+
+static func berry_bush(rng: RandomNumberGenerator) -> Node3D:
+	## A round leafy bush dotted with bright berries.
+	var root := Node3D.new()
+	var leaf := mat(Color(0.22 + rng.randf() * 0.08, 0.5 + rng.randf() * 0.1, 0.22))
+
+	# Three overlapping spheres make a plump, rounded bush.
+	for i in 3:
+		var s := SphereMesh.new()
+		var r := 0.3 + rng.randf() * 0.1
+		s.radius = r
+		s.height = r * 2.0
+		var sm := MeshInstance3D.new()
+		sm.mesh = s
+		sm.material_override = leaf
+		sm.position = Vector3(rng.randf_range(-0.22, 0.22), r * 0.85,
+			rng.randf_range(-0.22, 0.22))
+		root.add_child(sm)
+
+	# Bright berries tucked into the foliage.
+	var berry_mat := mat(Color(0.85, 0.15, 0.25), 0.45)
+	for i in rng.randi_range(4, 6):
+		var b := SphereMesh.new()
+		b.radius = 0.05
+		b.height = 0.08
+		var bm := MeshInstance3D.new()
+		bm.mesh = b
+		bm.material_override = berry_mat
+		var ang := rng.randf() * TAU
+		var br := 0.34 + rng.randf() * 0.1
+		bm.position = Vector3(sin(ang) * br, 0.35 + rng.randf() * 0.3, cos(ang) * br)
+		root.add_child(bm)
+	return root
