@@ -405,3 +405,32 @@ static func float_rock(rng: RandomNumberGenerator) -> Node3D:
 	tuft.position = Vector3(0, r * 0.75, 0)
 	root.add_child(tuft)
 	return root
+
+
+static func bird(rng: RandomNumberGenerator) -> Node3D:
+	## A small bird circling far above the islands (animated by DecoAnim).
+	var root := DecoScript.new()
+	root.kind = "bird"
+
+	var body := SphereMesh.new()
+	body.radius = 0.09
+	body.height = 0.3
+	var bm := MeshInstance3D.new()
+	bm.mesh = body
+	bm.material_override = mat(Color(0.55, 0.58, 0.68), 0.7)
+	bm.rotation.x = PI / 2.0
+	root.add_child(bm)
+
+	var wing_mat := mat(Color(0.92, 0.93, 0.97), 0.7)
+	for side in [-1, 1]:
+		var pivot := Node3D.new()
+		pivot.name = "WingL" if side < 0 else "WingR"
+		var wing := BoxMesh.new()
+		wing.size = Vector3(0.34, 0.02, 0.12)
+		var wm := MeshInstance3D.new()
+		wm.mesh = wing
+		wm.material_override = wing_mat
+		wm.position = Vector3(side * 0.19, 0, -0.02)
+		pivot.add_child(wm)
+		root.add_child(pivot)
+	return root

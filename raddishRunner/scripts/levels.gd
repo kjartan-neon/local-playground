@@ -120,6 +120,7 @@ static func _build_meadow(world: Node3D) -> Dictionary:
 	_scatter_rocks(world, Vector3(-5.5, 0.5, 2), 4.0, tuft_rng, 2)
 	_scatter_mushrooms(world, Vector3(-5.5, 0.5, 2), 4.0, tuft_rng, 2)
 	_add_butterflies(world, spots, tuft_rng, 3)
+	_add_birds(world, spots, tuft_rng, 2)
 	_place_pond(world, spots[0], Vector3(-1.6, 0.5, 1.4), tuft_rng)
 	_hang_vines(world, spots[1], 5.5, tuft_rng, 2)
 	_hang_vines(world, spots[3], 5.5, tuft_rng, 2)
@@ -313,6 +314,7 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 		if i % 2 == 1 and i < platform_count - 1:
 			_place_bushes(world, spots[i], widths[i], tuft_rng, 1)
 	_add_butterflies(world, spots, tuft_rng, mini(2 + level_index / 4, 3))
+	_add_birds(world, spots, tuft_rng, 2)
 	if level_index in [5, 7]:
 		_add_fireflies(world, spots, tuft_rng, 5)
 	_place_pond(world, spots[0], Vector3(-1.5, 0.5, 1.3), tuft_rng)
@@ -491,6 +493,18 @@ static func _add_float_rocks(world: Node3D, center: Vector3,
 			rng.randf_range(-1.2, 1.2))
 		rock.rotation = Vector3(rng.randf(), rng.randf() * TAU, rng.randf())
 		world.add_child(rock)
+
+
+static func _add_birds(world: Node3D, spots: Array[Vector3],
+		rng: RandomNumberGenerator, count: int) -> void:
+	## A couple of birds soaring in wide circles over the middle of the level.
+	var mid := spots.size() / 2
+	for i in count:
+		var b := NatureScript.bird(rng)
+		b.position = spots[mid] + Vector3(rng.randf_range(-3, 3), 6.5 + rng.randf() * 2.0,
+			rng.randf_range(-3, 3))
+		b.radius = rng.randf_range(5.0, 8.0)
+		world.add_child(b)
 
 
 static func _decorate(world: Node3D, at: Vector3, kind := "") -> void:
