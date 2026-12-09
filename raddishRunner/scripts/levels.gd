@@ -295,6 +295,8 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 		_scatter_mushrooms(world, spots[i], widths[i], tuft_rng, 2)
 		if level_index in [2, 3, 5]:
 			_scatter_shores(world, spots[i], widths[i], tuft_rng, 3)
+		if level_index in [6, 9]:
+			_ring_clouds(world, spots[i], widths[i], tuft_rng, 5)
 		if i % 2 == 1 and i < platform_count - 1:
 			_place_bushes(world, spots[i], widths[i], tuft_rng, 1)
 	_add_butterflies(world, spots, tuft_rng, mini(2 + level_index / 4, 3))
@@ -418,6 +420,17 @@ static func _scatter_shores(world: Node3D, center: Vector3, width: float,
 		var deco: Node3D = NatureScript.shell(rng) if rng.randf() < 0.6 else NatureScript.starfish(rng)
 		deco.position = center + Vector3(sin(ang) * r, 0.5, cos(ang) * r)
 		world.add_child(deco)
+
+
+static func _ring_clouds(world: Node3D, center: Vector3, width: float,
+		rng: RandomNumberGenerator, count: int) -> void:
+	## Fluffy puffs hugging the island's rim, so it looks perched on clouds.
+	var r := width / 2.0 + 0.35
+	for i in count:
+		var ang := i * TAU / count + rng.randf() * 0.4
+		var puff := NatureScript.cloud_puff(rng)
+		puff.position = center + Vector3(sin(ang) * r, rng.randf_range(-0.15, 0.1), cos(ang) * r)
+		world.add_child(puff)
 
 
 static func _decorate(world: Node3D, at: Vector3, kind := "") -> void:

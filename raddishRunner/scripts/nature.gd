@@ -251,3 +251,22 @@ static func starfish(rng: RandomNumberGenerator) -> Node3D:
 	root.add_child(hm)
 	root.rotation.y = rng.randf() * TAU
 	return root
+
+
+static func cloud_puff(rng: RandomNumberGenerator) -> Node3D:
+	## A soft cluster of three overlapping white puffs — a tiny cloud.
+	var root := Node3D.new()
+	var puff_mat := mat(Color(1, 1, 1), 0.95)
+	for i in 3:
+		var p := SphereMesh.new()
+		var r := 0.28 + rng.randf() * 0.14 - i * 0.05
+		p.radius = r
+		p.height = r * 1.3
+		var pm := MeshInstance3D.new()
+		pm.mesh = p
+		pm.material_override = puff_mat
+		pm.position = Vector3((i - 1) * 0.3, rng.randf_range(-0.05, 0.08),
+			rng.randf_range(-0.1, 0.1))
+		pm.scale = Vector3(1, 0.75, 1)
+		root.add_child(pm)
+	return root
