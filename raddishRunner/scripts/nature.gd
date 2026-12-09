@@ -435,3 +435,19 @@ static func bird(rng: RandomNumberGenerator) -> Node3D:
 		pivot.add_child(wm)
 		root.add_child(pivot)
 	return root
+
+
+static func petal(rng: RandomNumberGenerator, color: Color) -> Node3D:
+	## A single petal or leaf drifting slowly down past an island
+	## (animated by DecoAnim, which loops the fall).
+	var root := DecoScript.new()
+	root.kind = "petal"
+	var p := SphereMesh.new()
+	p.radius = 0.055
+	p.height = 0.025
+	var pm := MeshInstance3D.new()
+	pm.mesh = p
+	pm.material_override = mat(color, 0.55)
+	pm.scale = Vector3(1.0, 0.5, 1.4)
+	root.add_child(pm)
+	return root

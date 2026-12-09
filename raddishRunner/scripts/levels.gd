@@ -121,6 +121,8 @@ static func _build_meadow(world: Node3D) -> Dictionary:
 	_scatter_mushrooms(world, Vector3(-5.5, 0.5, 2), 4.0, tuft_rng, 2)
 	_add_butterflies(world, spots, tuft_rng, 3)
 	_add_birds(world, spots, tuft_rng, 2)
+	_add_petals(world, spots, tuft_rng, 8,
+		[Color(1.0, 0.75, 0.85), Color(1.0, 0.9, 0.5), Color(0.85, 0.95, 0.75)])
 	_place_pond(world, spots[0], Vector3(-1.6, 0.5, 1.4), tuft_rng)
 	_hang_vines(world, spots[1], 5.5, tuft_rng, 2)
 	_hang_vines(world, spots[3], 5.5, tuft_rng, 2)
@@ -198,6 +200,8 @@ static func _build_ridge(world: Node3D) -> Dictionary:
 		if i % 3 == 2:
 			_add_float_rocks(world, spots[i], tuft_rng, 2)
 	_add_butterflies(world, spots, tuft_rng, 2)
+	_add_petals(world, spots, tuft_rng, 6,
+		[Color(0.95, 0.6, 0.25), Color(0.9, 0.45, 0.2), Color(0.95, 0.75, 0.35)])
 
 	# One pinchy crab guards the middle of the ridge — a first taste of danger
 	# that is easy to hop over. It stays leashed to its patch of the island.
@@ -317,6 +321,9 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 	_add_birds(world, spots, tuft_rng, 2)
 	if level_index in [5, 7]:
 		_add_fireflies(world, spots, tuft_rng, 5)
+	if level_index == 5:
+		_add_petals(world, spots, tuft_rng, 8,
+			[Color(1.0, 0.7, 0.4), Color(0.95, 0.55, 0.3), Color(1.0, 0.85, 0.5)])
 	_place_pond(world, spots[0], Vector3(-1.5, 0.5, 1.3), tuft_rng)
 
 	# Pinchy crabs guard the late islands — never on the start island, the
@@ -505,6 +512,17 @@ static func _add_birds(world: Node3D, spots: Array[Vector3],
 			rng.randf_range(-3, 3))
 		b.radius = rng.randf_range(5.0, 8.0)
 		world.add_child(b)
+
+
+static func _add_petals(world: Node3D, spots: Array[Vector3],
+		rng: RandomNumberGenerator, count: int, colors: Array[Color]) -> void:
+	## Petals or leaves drifting down around the islands — a gentle ambient
+	## flurry that makes the air feel alive.
+	for i in count:
+		var s: int = rng.randi_range(0, spots.size() - 1)
+		var p := NatureScript.petal(rng, colors[rng.randi_range(0, colors.size() - 1)])
+		p.position = spots[s] + Vector3(rng.randf_range(-2.5, 2.5), 2.6, rng.randf_range(-2.5, 2.5))
+		world.add_child(p)
 
 
 static func _decorate(world: Node3D, at: Vector3, kind := "") -> void:
