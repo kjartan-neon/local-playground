@@ -14,8 +14,9 @@ static func mat(color: Color, roughness := 0.8) -> StandardMaterial3D:
 
 
 static func grass_tuft(rng: RandomNumberGenerator) -> Node3D:
-	## A little clump of three leaning grass blades.
-	var root := Node3D.new()
+	## A little clump of three leaning grass blades that sways in the breeze.
+	var root := DecoScript.new()
+	root.kind = "sway"
 	var blade_mat := mat(Color(0.30, 0.60 + rng.randf() * 0.12, 0.24))
 	for i in 3:
 		var h := 0.26 + rng.randf() * 0.14
