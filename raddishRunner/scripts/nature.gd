@@ -382,3 +382,26 @@ static func vine(rng: RandomNumberGenerator) -> Node3D:
 		lm.position = Vector3(drift * (-drop), drop, 0)
 		root.add_child(lm)
 	return root
+
+
+static func float_rock(rng: RandomNumberGenerator) -> Node3D:
+	## A small chunk of earth and stone broken off beneath a floating island.
+	var root := Node3D.new()
+
+	var stone := SphereMesh.new()
+	var r := 0.18 + rng.randf() * 0.14
+	stone.radius = r
+	stone.height = r * 1.7
+	var sm := MeshInstance3D.new()
+	sm.mesh = stone
+	var shade := 0.42 + rng.randf() * 0.15
+	sm.material_override = mat(Color(shade, shade * 0.92, shade * 0.85), 0.95)
+	sm.position = Vector3(0, 0, 0)
+	root.add_child(sm)
+
+	# A tuft of grass clinging to the top.
+	var tuft := grass_tuft(rng)
+	tuft.scale = Vector3.ONE * 0.7
+	tuft.position = Vector3(0, r * 0.75, 0)
+	root.add_child(tuft)
+	return root

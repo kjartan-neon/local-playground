@@ -124,6 +124,9 @@ static func _build_meadow(world: Node3D) -> Dictionary:
 	_hang_vines(world, spots[1], 5.5, tuft_rng, 2)
 	_hang_vines(world, spots[3], 5.5, tuft_rng, 2)
 	_hang_vines(world, spots[5], 5.5, tuft_rng, 2)
+	_add_float_rocks(world, spots[2], tuft_rng, 2)
+	_add_float_rocks(world, spots[4], tuft_rng, 2)
+	_add_float_rocks(world, spots[6], tuft_rng, 2)
 
 	var kinds := ["carrot", "tomato", "corn", "eggplant"]
 	var veggie_spots := [
@@ -191,6 +194,8 @@ static func _build_ridge(world: Node3D) -> Dictionary:
 		_scatter_mushrooms(world, spots[i], 6.0 if i == 0 else 4.2, tuft_rng, 2)
 		if i % 3 == 1:
 			_place_bushes(world, spots[i], 6.0 if i == 0 else 4.2, tuft_rng, 1)
+		if i % 3 == 2:
+			_add_float_rocks(world, spots[i], tuft_rng, 2)
 	_add_butterflies(world, spots, tuft_rng, 2)
 
 	# One pinchy crab guards the middle of the ridge — a first taste of danger
@@ -303,6 +308,8 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 			_ring_clouds(world, spots[i], widths[i], tuft_rng, 5)
 		if level_index in [0, 4, 7, 8] and i % 2 == 0:
 			_hang_vines(world, spots[i], widths[i], tuft_rng, 2)
+		if i % 2 == 1:
+			_add_float_rocks(world, spots[i], tuft_rng, 2)
 		if i % 2 == 1 and i < platform_count - 1:
 			_place_bushes(world, spots[i], widths[i], tuft_rng, 1)
 	_add_butterflies(world, spots, tuft_rng, mini(2 + level_index / 4, 3))
@@ -470,6 +477,20 @@ static func _hang_vines(world: Node3D, center: Vector3, width: float,
 		var v := NatureScript.vine(rng)
 		v.position = center + Vector3(sin(ang) * r, 0.45, cos(ang) * r)
 		world.add_child(v)
+
+
+static func _add_float_rocks(world: Node3D, center: Vector3,
+		rng: RandomNumberGenerator, count: int) -> void:
+	## Little stone shards hovering below an island, like it recently shed
+	## pieces — it sells the floating-island fantasy.
+	for i in count:
+		var rock := NatureScript.float_rock(rng)
+		rock.position = center + Vector3(
+			rng.randf_range(-1.2, 1.2),
+			-1.0 - rng.randf() * 1.2,
+			rng.randf_range(-1.2, 1.2))
+		rock.rotation = Vector3(rng.randf(), rng.randf() * TAU, rng.randf())
+		world.add_child(rock)
 
 
 static func _decorate(world: Node3D, at: Vector3, kind := "") -> void:
