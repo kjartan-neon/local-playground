@@ -270,3 +270,22 @@ static func cloud_puff(rng: RandomNumberGenerator) -> Node3D:
 		pm.scale = Vector3(1, 0.75, 1)
 		root.add_child(pm)
 	return root
+
+
+static func firefly(rng: RandomNumberGenerator) -> Node3D:
+	## A tiny warm glowing light that drifts and pulses (animated by DecoAnim).
+	var root := DecoScript.new()
+	root.kind = "firefly"
+	var glow := SphereMesh.new()
+	glow.radius = 0.06
+	glow.height = 0.1
+	var gm := MeshInstance3D.new()
+	gm.mesh = glow
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(1.0, 0.95, 0.55)
+	m.emission_enabled = true
+	m.emission = Color(1.0, 0.85, 0.35)
+	m.emission_energy_multiplier = 1.6
+	gm.material_override = m
+	root.add_child(gm)
+	return root

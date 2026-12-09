@@ -300,6 +300,8 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 		if i % 2 == 1 and i < platform_count - 1:
 			_place_bushes(world, spots[i], widths[i], tuft_rng, 1)
 	_add_butterflies(world, spots, tuft_rng, mini(2 + level_index / 4, 3))
+	if level_index in [5, 7]:
+		_add_fireflies(world, spots, tuft_rng, 5)
 
 	# Pinchy crabs guard the late islands — never on the start island, the
 	# bunny's island, or an island that already has a veggie on it (no forced
@@ -431,6 +433,17 @@ static func _ring_clouds(world: Node3D, center: Vector3, width: float,
 		var puff := NatureScript.cloud_puff(rng)
 		puff.position = center + Vector3(sin(ang) * r, rng.randf_range(-0.15, 0.1), cos(ang) * r)
 		world.add_child(puff)
+
+
+static func _add_fireflies(world: Node3D, spots: Array[Vector3],
+		rng: RandomNumberGenerator, count: int) -> void:
+	## Fireflies drift above random islands on the dim levels.
+	for i in count:
+		var s: int = rng.randi_range(0, spots.size() - 1)
+		var f := NatureScript.firefly(rng)
+		f.position = spots[s] + Vector3(rng.randf_range(-1.5, 1.5), 1.3, rng.randf_range(-1.5, 1.5))
+		f.radius = rng.randf_range(0.7, 1.4)
+		world.add_child(f)
 
 
 static func _decorate(world: Node3D, at: Vector3, kind := "") -> void:
