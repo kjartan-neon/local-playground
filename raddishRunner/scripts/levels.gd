@@ -300,13 +300,28 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 		if i % 3 == 0:
 			_decorate(world, spots[i] + Vector3(1.4, 0.5, -1.0), tree_kind)
 
+	# Wildflower colors follow each level's theme; empty means the cheerful
+	# defaults.
+	var flower_colors: Array[Color] = []
+	match level_index:
+		3:  # Coral Crab Cove — coral pinks
+			flower_colors = [Color(1.0, 0.5, 0.55), Color(1.0, 0.7, 0.6), Color(0.95, 0.45, 0.5)]
+		4:  # Mossy Stone Steps — pale meadow tones
+			flower_colors = [Color(0.95, 0.95, 0.8), Color(0.8, 0.9, 0.5), Color(1.0, 0.85, 0.4)]
+		7:  # Starry Sky Spiral — moonlit blues and violets
+			flower_colors = [Color(0.6, 0.65, 1.0), Color(0.75, 0.55, 1.0), Color(0.55, 0.85, 1.0)]
+		9:  # Carrot Cloud Top — cloud whites and soft pinks
+			flower_colors = [Color(1.0, 1.0, 1.0), Color(1.0, 0.85, 0.9), Color(0.85, 0.95, 1.0)]
+
 	var tuft_rng := RandomNumberGenerator.new()
 	tuft_rng.seed = 777003 + level_index
 	for i in platform_count:
 		_scatter_tufts(world, spots[i], widths[i], tuft_rng, 8)
-		_scatter_flowers(world, spots[i], widths[i], tuft_rng)
+		_scatter_flowers(world, spots[i], widths[i], tuft_rng, flower_colors)
 		_scatter_rocks(world, spots[i], widths[i], tuft_rng, 3)
-		_scatter_mushrooms(world, spots[i], widths[i], tuft_rng, 2)
+		# Toadstools love damp moss; they stay away from sand and clouds.
+		if level_index not in [2, 5, 9]:
+			_scatter_mushrooms(world, spots[i], widths[i], tuft_rng, 4 if level_index == 4 else 2)
 		if level_index in [2, 3, 5]:
 			_scatter_shores(world, spots[i], widths[i], tuft_rng, 3)
 		if level_index in [6, 9]:
@@ -317,7 +332,9 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 			_add_float_rocks(world, spots[i], tuft_rng, 2)
 		if i % 2 == 1 and i < platform_count - 1:
 			_place_bushes(world, spots[i], widths[i], tuft_rng, 1)
-	_add_butterflies(world, spots, tuft_rng, mini(2 + level_index / 4, 3))
+	# Day butterflies skip the dim levels — fireflies own the night instead.
+	if level_index not in [5, 7]:
+		_add_butterflies(world, spots, tuft_rng, mini(2 + level_index / 4, 3))
 	_add_birds(world, spots, tuft_rng, 2)
 	if level_index in [5, 7]:
 		_add_fireflies(world, spots, tuft_rng, 5)
@@ -374,12 +391,12 @@ static func _scatter_tufts(world: Node3D, center: Vector3, width: float,
 
 
 static func _scatter_flowers(world: Node3D, center: Vector3, width: float,
-		rng: RandomNumberGenerator) -> void:
+		rng: RandomNumberGenerator, colors: Array[Color] = []) -> void:
 	## One loose patch of wildflowers somewhere on the island.
 	var r_max := maxf(0.4, width / 2.0 - 0.6)
 	var ang := rng.randf() * TAU
 	var r := sqrt(rng.randf()) * r_max
-	var patch := NatureScript.flower_patch(rng, rng.randi_range(3, 5))
+	var patch := NatureScript.flower_patch(rng, rng.randi_range(3, 5), colors)
 	patch.position = center + Vector3(sin(ang) * r, 0.5, cos(ang) * r)
 	world.add_child(patch)
 

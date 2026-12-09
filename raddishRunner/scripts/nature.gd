@@ -57,11 +57,14 @@ static func flower(rng: RandomNumberGenerator, color: Color) -> Node3D:
 	return root
 
 
-static func flower_patch(rng: RandomNumberGenerator, count: int) -> Node3D:
-	## A loose little patch of wildflowers in mixed colors.
+static func flower_patch(rng: RandomNumberGenerator, count: int,
+		colors: Array[Color] = []) -> Node3D:
+	## A loose little patch of wildflowers in mixed colors — themed per level
+	## when a color list is supplied, cheerful defaults otherwise.
 	var root := Node3D.new()
-	var colors := [Color(1.0, 0.55, 0.65), Color(1.0, 0.8, 0.25),
-		Color(0.7, 0.55, 1.0), Color(1.0, 0.45, 0.35), Color(1.0, 0.95, 0.5)]
+	if colors.is_empty():
+		colors = [Color(1.0, 0.55, 0.65), Color(1.0, 0.8, 0.25),
+			Color(0.7, 0.55, 1.0), Color(1.0, 0.45, 0.35), Color(1.0, 0.95, 0.5)]
 	for i in count:
 		var f := flower(rng, colors[rng.randi_range(0, colors.size() - 1)])
 		f.position = Vector3(rng.randf_range(-0.55, 0.55), 0.0, rng.randf_range(-0.55, 0.55))
