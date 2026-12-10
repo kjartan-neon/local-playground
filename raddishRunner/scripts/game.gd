@@ -46,7 +46,7 @@ const COMBO_CLOCK_TIME := 6.0
 
 # Combo: veggies grabbed in quick succession multiply their points, up to ×4.
 # Getting pinched by a crab breaks the chain — danger has a cost beyond lives.
-const COMBO_WINDOW := 4.0
+const COMBO_WINDOW := 5.0
 const COMBO_MAX := 4
 var combo := 0
 var combo_timer := 0.0
@@ -379,7 +379,7 @@ func show_menu() -> void:
 
 	overlay.visible = true
 	_set_overlay_panel("Radish Runner",
-		"Hop along, little radish! Rescue every veggie across 10 levels, then hop over to the bunny to say goodbye!\nGrab veggies one after another for combo bonuses — but pinchy crabs break your chain and cost a life, so hop over them!\nYou have 9 lives — splash into the ocean and a little crane scoops you back up onto the nearest island.\nMove: WASD or Arrow Keys    Jump: Space    On phones: drag to move, tap JUMP",
+		"Hop along, little radish! Rescue every veggie across 10 levels, then hop over to the bunny to say goodbye!\nChain veggies for combo bonuses — pinchy crabs break the chain, but shy crabs now scuttle away as you hop close.\nThe islands sparkle with golden coins, hearts, shield bubbles, bounce shrooms, veggie magnets, speed sneakers, combo clocks and lucky clovers — every one of them helps.\nMissed a hop? Tap jump again mid-air to double-hop, hold jump to flutter down, and follow the golden arrow to the nearest veggie.\nMove: WASD or Arrow Keys    Jump: Space (hold to glide)    On phones: drag to move, tap/hold JUMP",
 		["Start Game"], [start_game])
 
 
