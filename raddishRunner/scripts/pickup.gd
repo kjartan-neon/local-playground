@@ -83,6 +83,10 @@ func _on_area_entered(area: Area3D) -> void:
 			Sfx.collect(2)
 			if game:
 				game.on_clock(global_position)
+		"clover":
+			Sfx.clear()
+			if game:
+				game.on_clover(global_position)
 	_free_pop()
 
 
@@ -121,6 +125,8 @@ func _build_model() -> Node3D:
 			_build_speed(root)
 		"clock":
 			_build_clock(root)
+		"clover":
+			_build_clover(root)
 		_:
 			_build_coin(root)
 	return root
@@ -396,3 +402,38 @@ static func _build_clock(root: Node3D) -> void:
 	cm.material_override = gold
 	cm.position = Vector3(0, 0.3, 0)
 	root.add_child(cm)
+
+
+static func _build_clover(root: Node3D) -> void:
+	## A four-leaf clover — grab it and fortune picks you a surprise gift.
+	var green := StandardMaterial3D.new()
+	green.albedo_color = Color(0.3, 0.8, 0.35)
+	green.roughness = 0.5
+	green.emission_enabled = true
+	green.emission = Color(0.2, 0.7, 0.25)
+	green.emission_energy_multiplier = 0.5
+
+	for i in 4:
+		var leaf := SphereMesh.new()
+		leaf.radius = 0.14
+		leaf.height = 0.14
+		var lm := MeshInstance3D.new()
+		lm.mesh = leaf
+		lm.material_override = green
+		var ang := i * TAU / 4.0 + PI / 4.0
+		lm.position = Vector3(sin(ang) * 0.15, 0.1, cos(ang) * 0.15)
+		lm.scale = Vector3(1.0, 0.4, 1.3)
+		lm.rotation.y = -ang
+		root.add_child(lm)
+
+	# A little stem curl.
+	var stem := CylinderMesh.new()
+	stem.top_radius = 0.03
+	stem.bottom_radius = 0.03
+	stem.height = 0.22
+	var sm := MeshInstance3D.new()
+	sm.mesh = stem
+	sm.material_override = green
+	sm.position = Vector3(0.04, -0.05, 0.04)
+	sm.rotation.z = 0.35
+	root.add_child(sm)

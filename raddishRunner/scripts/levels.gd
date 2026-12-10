@@ -213,6 +213,7 @@ static func _build_ridge(world: Node3D) -> Dictionary:
 	_scatter_magnets(world, spots, tuft_rng, 1)
 	_scatter_speeds(world, spots, tuft_rng, 1)
 	_scatter_clocks(world, spots, tuft_rng, 1)
+	_scatter_clovers(world, spots, tuft_rng, 1)
 
 	# One pinchy crab guards the middle of the ridge — a first taste of danger
 	# that is easy to hop over. It stays leashed to its patch of the island.
@@ -367,6 +368,8 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 		_scatter_speeds(world, spots, tuft_rng, 1)
 	if level_index >= 5:
 		_scatter_clocks(world, spots, tuft_rng, 1)
+	if level_index >= 2:
+		_scatter_clovers(world, spots, tuft_rng, 1)
 
 	# Pinchy crabs guard the late islands — never on the start island, the
 	# bunny's island, or an island that already has a veggie on it (no forced
@@ -428,6 +431,18 @@ static func _scatter_hearts(world: Node3D, spots: Array[Vector3],
 		heart.position = spots[s] + Vector3(rng.randf_range(-1.5, 1.5), 1.1,
 			rng.randf_range(-1.5, 1.5))
 		world.add_child(heart)
+
+
+static func _scatter_clovers(world: Node3D, spots: Array[Vector3],
+		rng: RandomNumberGenerator, count: int) -> void:
+	## Lucky clovers tucked along the way — a surprise gift is never a letdown.
+	for i in count:
+		var s: int = rng.randi_range(0, spots.size() - 1)
+		var p := PickupScript.new()
+		p.kind = "clover"
+		p.position = spots[s] + Vector3(rng.randf_range(-1.4, 1.4), 1.0,
+			rng.randf_range(-1.4, 1.4))
+		world.add_child(p)
 
 
 static func _scatter_clocks(world: Node3D, spots: Array[Vector3],

@@ -439,6 +439,31 @@ func on_coin(pos: Vector3) -> void:
 	_update_hud()
 
 
+func on_clover(pos: Vector3) -> void:
+	## A lucky four-leaf clover: fortune picks one surprise gift —
+	## a life, treasure, a bubble, sneakers, or a veggie magnet.
+	match randi_range(0, 4):
+		0:
+			if lives < MAX_LIVES:
+				lives += 1
+				_popup("Lucky! +1 LIFE", pos + Vector3(0, 1.6, 0),
+					Color(1.0, 0.4, 0.5))
+			else:
+				score += 300
+				_popup("Lucky! +300", pos + Vector3(0, 1.6, 0),
+					Color(1.0, 0.4, 0.5))
+		1:
+			score += 400
+			_popup("Lucky! +400", pos + Vector3(0, 1.6, 0), Color(1.0, 0.85, 0.25))
+		2:
+			on_shield(pos + Vector3(0, 0.6, 0))
+		3:
+			on_speed(pos + Vector3(0, 0.6, 0))
+		_:
+			on_magnet(pos + Vector3(0, 0.6, 0))
+	_update_hud()
+
+
 func on_clock(pos: Vector3) -> void:
 	## The veggie combo stops ticking for a few seconds — chain freely.
 	combo_clock = COMBO_CLOCK_TIME
