@@ -66,6 +66,7 @@ var veggie_label: Label
 var coin_label: Label
 var lives_label: Label
 var guide_arrow: Label  # HUD arrow pointing at the nearest veggie
+var power_label: Label  # live readout of active power-ups
 var level_label: Label
 var hint_label: Label
 var combo_label: Label
@@ -173,6 +174,26 @@ func _process(delta: float) -> void:
 	if speed_timer > 0.0 and state == State.PLAYING:
 		speed_timer = maxf(speed_timer - delta, 0.0)
 	_update_guide_arrow()
+	_update_power_label()
+
+
+func _update_power_label() -> void:
+	## Live readout of the power-ups currently running, with countdowns —
+	## so nothing active is ever a mystery.
+	if power_label == null or state != State.PLAYING:
+		if power_label:
+			power_label.text = ""
+		return
+	var parts: Array[String] = []
+	if shield:
+		parts.append("Shield up")
+	if magnet_timer > 0.0:
+		parts.append("Magnet %ds" % ceilf(magnet_timer))
+	if speed_timer > 0.0:
+		parts.append("Zoom %ds" % ceilf(speed_timer))
+	if combo_clock > 0.0:
+		parts.append("Combo %ds" % ceilf(combo_clock))
+	power_label.text = "  ·  ".join(parts)
 
 
 func _update_guide_arrow() -> void:
@@ -798,6 +819,9 @@ func _build_hud() -> void:
 
 	combo_label = _make_label("", 26, Color(1.0, 0.6, 0.2))
 	row.add_child(combo_label)
+
+	power_label = _make_label("", 22, Color(0.7, 0.95, 0.8))
+	row.add_child(power_label)
 
 	# Hint line just under the top bar.
 	hint_label = _make_label("", 22, Color(1, 1, 1))
