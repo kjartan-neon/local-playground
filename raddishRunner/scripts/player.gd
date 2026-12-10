@@ -7,6 +7,7 @@ const SPEED := 7.0
 const ACCEL := 12.0
 const JUMP_VELOCITY := 10.0
 const GRAVITY := 24.0
+const FEATHER_FALL := 3.0  # max fall speed while gliding with jump held
 const WATER_Y := -6.0  # ocean surface height (kept in sync with game.gd)
 const JUMP_BUFFER := 0.18  # a tap a moment before landing still counts
 const COYOTE_TIME := 0.12  # a hop is allowed shortly after rolling off a ledge
@@ -24,6 +25,7 @@ var _hop_squash := 0.0
 var _jump_buffer := 0.0  # seconds a buffered jump press stays alive
 var _coyote := 0.0  # seconds of "still allowed to hop" grace after leaving ground
 var _air_jumps := AIR_JUMPS  # mid-air hops left (refilled on landing)
+var _glide_held := false  # touch/jump button held mid-air — feather fall
 
 var model: Node3D
 var shield_bubble: MeshInstance3D  # visible bubble while game.shield is up
@@ -87,7 +89,13 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if not is_on_floor():
-		velocity.y -= GRAVITY * delta
+		# Feather fall: hold the jump button while sinking and the radish
+		# flutters down gently — missed hops become soft, easy landings.
+		var gliding := velocity.y < 0.0 and (
+			_glide_held or Input.is_action_pressed("jump"))
+		velocity.y -= GRAVITY * (0.3 if gliding else 1.0) * delta
+		if gliding:
+			velocity.y = maxf(velocity.y, -FEATHER_FALL)
 
 	# Desired horizontal movement direction in world space.
 	var wish := Vector3.ZERO
@@ -209,6 +217,11 @@ func request_jump() -> void:
 	## Jump button press — buffered briefly, so it fires on the next frame the
 	## radish is grounded (or within coyote time), even mid-hop.
 	_jump_buffer = JUMP_BUFFER
+
+
+func set_glide(held: bool) -> void:
+	## Jump button held down (touch): feather-fall while sinking mid-air.
+	_glide_held = held
 
 
 func bounce(power: float) -> void:

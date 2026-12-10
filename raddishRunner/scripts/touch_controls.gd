@@ -35,8 +35,14 @@ func _build() -> void:
 	jump_button.offset_top = -260
 	jump_button.offset_bottom = -40
 	jump_button.button_down.connect(_on_jump)
+	jump_button.button_up.connect(_on_jump_up)
 	add_child(jump_button)
 
 
 func _on_jump() -> void:
 	get_tree().call_group("player", "request_jump")
+	get_tree().call_group("player", "set_glide", true)
+
+
+func _on_jump_up() -> void:
+	get_tree().call_group("player", "set_glide", false)
