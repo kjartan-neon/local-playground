@@ -11,6 +11,7 @@ const HOP_MIN := 1.1  # shortest gap between hops
 const HOP_MAX := 1.9  # longest gap between hops
 const HOP_SPEED := 4.2  # upward hop velocity
 const SCUTTLE_SPEED := 1.7  # sideways speed while hopping
+const SHY_RADIUS := 2.6  # notices the radish this close and scoots away
 
 var post := Vector3.ZERO  # where it was placed — the crab's home patch
 var _timer := 0.0
@@ -69,7 +70,26 @@ func _physics_process(delta: float) -> void:
 	model.rotation.z = 0.0
 
 	var grounded := _vel.y <= 0.001 and global_position.y <= post.y + 0.05
-	if _timer <= 0.0 and grounded:
+
+	# Shy crab: if the radish hops close by, the crab stops hopping around
+	# and sidles away from it — pinches become avoidable instead of surprise.
+	var ply := get_tree().get_first_node_in_group("player")
+	var shy := false
+	if ply is Node3D:
+		var away: Vector3 = global_position - (ply as Node3D).global_position
+		away.y = 0
+		if away.length() < SHY_RADIUS and away.length() > 0.01:
+			shy = true
+			# Face the radish and scuttle backwards, gently.
+			_target_yaw = atan2(-away.x, -away.z)
+			var step := away.normalized() * SCUTTLE_SPEED * 0.8
+			_vel.x = move_toward(_vel.x, step.x, 8.0 * delta)
+			_vel.z = move_toward(_vel.z, step.z, 8.0 * delta)
+			if _vel.y > 0.0:
+				_vel.y -= 10.0 * delta  # settle back down, no new hops
+			_timer = maxf(_timer, HOP_MIN)  # hold off on the next hop
+
+	if not shy and _timer <= 0.0 and grounded:
 		# A new little hop toward a random spot on the crab's patch.
 		_timer = randf_range(HOP_MIN, HOP_MAX)
 		_vel.y = HOP_SPEED
