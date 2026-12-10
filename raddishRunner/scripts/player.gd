@@ -128,8 +128,11 @@ func _physics_process(delta: float) -> void:
 
 	if wish != Vector3.ZERO:
 		var target := wish * SPEED * boost
-		velocity.x = move_toward(velocity.x, target.x, ACCEL * delta)
-		velocity.z = move_toward(velocity.z, target.z, ACCEL * delta)
+		# Air-control assist: mid-air steering is snappier than on the ground,
+		# so hops land where the player aims them.
+		var accel := ACCEL * (1.0 if is_on_floor() else 1.7)
+		velocity.x = move_toward(velocity.x, target.x, accel * delta)
+		velocity.z = move_toward(velocity.z, target.z, accel * delta)
 		# Face movement direction smoothly.
 		var yaw := atan2(wish.x, wish.z)
 		rotation.y = lerpf(rotation.y, yaw, 12.0 * delta)
