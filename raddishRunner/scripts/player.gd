@@ -10,6 +10,7 @@ const GRAVITY := 24.0
 const WATER_Y := -6.0  # ocean surface height (kept in sync with game.gd)
 const JUMP_BUFFER := 0.18  # a tap a moment before landing still counts
 const COYOTE_TIME := 0.12  # a hop is allowed shortly after rolling off a ledge
+const AIR_JUMPS := 1  # one extra mid-air hop — mistakes become recoverable
 
 var camera: Camera3D
 var invincible_for := 0.0
@@ -22,6 +23,7 @@ var _touch_dir := Vector2.ZERO  # virtual joystick input
 var _hop_squash := 0.0
 var _jump_buffer := 0.0  # seconds a buffered jump press stays alive
 var _coyote := 0.0  # seconds of "still allowed to hop" grace after leaving ground
+var _air_jumps := AIR_JUMPS  # mid-air hops left (refilled on landing)
 
 var model: Node3D
 var shield_bubble: MeshInstance3D  # visible bubble while game.shield is up
@@ -125,9 +127,12 @@ func _physics_process(delta: float) -> void:
 
 	# Jump buffering + coyote time: a thumb tap a moment before landing (or
 	# just after hopping off a ledge) still counts — so steering and hopping
-	# at the same time feels reliable on touch screens.
+	# at the same time feels reliable on touch screens. A second tap mid-air
+	# spends one air jump for a slightly weaker double-hop, so short misses
+	# are recoverable instead of fatal.
 	if is_on_floor():
 		_coyote = COYOTE_TIME
+		_air_jumps = AIR_JUMPS
 	else:
 		_coyote = maxf(_coyote - delta, 0.0)
 	_jump_buffer = maxf(_jump_buffer - delta, 0.0)
@@ -138,6 +143,13 @@ func _physics_process(delta: float) -> void:
 		_hop_squash = 1.0
 		_jump_buffer = 0.0
 		_coyote = 0.0
+		Sfx.jump()
+		_spawn_dust()
+	elif jump and _air_jumps > 0:
+		_air_jumps -= 1
+		velocity.y = JUMP_VELOCITY * 0.85
+		_jump_buffer = 0.0
+		_hop_squash = 1.0
 		Sfx.jump()
 		_spawn_dust()
 	_debug_dir = Vector3.ZERO
