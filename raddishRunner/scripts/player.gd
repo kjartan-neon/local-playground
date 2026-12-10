@@ -24,12 +24,31 @@ var _jump_buffer := 0.0  # seconds a buffered jump press stays alive
 var _coyote := 0.0  # seconds of "still allowed to hop" grace after leaving ground
 
 var model: Node3D
+var shield_bubble: MeshInstance3D  # visible bubble while game.shield is up
 
 
 func _ready() -> void:
 	add_to_group("player")
 	model = make_model()
 	add_child(model)
+
+	# Protective bubble visual — hidden unless the game has a shield up.
+	var bub_mat := StandardMaterial3D.new()
+	bub_mat.albedo_color = Color(0.55, 0.85, 1.0, 0.35)
+	bub_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bub_mat.roughness = 0.1
+	bub_mat.emission_enabled = true
+	bub_mat.emission = Color(0.4, 0.7, 1.0)
+	bub_mat.emission_energy_multiplier = 0.7
+	var bub_mesh := SphereMesh.new()
+	bub_mesh.radius = 0.85
+	bub_mesh.height = 1.7
+	shield_bubble = MeshInstance3D.new()
+	shield_bubble.mesh = bub_mesh
+	shield_bubble.material_override = bub_mat
+	shield_bubble.position = Vector3(0, 0.65, 0)
+	shield_bubble.visible = false
+	add_child(shield_bubble)
 
 	# Forgiving hitbox.
 	var shape := CollisionShape3D.new()
@@ -146,6 +165,14 @@ func _physics_process(delta: float) -> void:
 		model.visible = int(Time.get_ticks_msec() / 100.0) % 2 == 0
 	elif not model.visible:
 		model.visible = true
+
+	# Keep the shield bubble in sync with the game state; slow spin for flair.
+	var game := get_tree().get_first_node_in_group("game")
+	var has_shield: bool = game != null and game.shield
+	if shield_bubble.visible != has_shield:
+		shield_bubble.visible = has_shield
+	if has_shield:
+		shield_bubble.rotation.y += delta * 0.8
 
 	# Juicy squash & stretch.
 	_hop_squash = maxf(_hop_squash - delta * 4.0, 0.0)
@@ -308,10 +335,25 @@ static func _mat(color: Color) -> StandardMaterial3D:
 
 func _on_area_entered(area: Area3D) -> void:
 	if area.is_in_group("hazard") and invincible_for <= 0:
-		Sfx.hit()
 		var game := get_tree().get_first_node_in_group("game")
-		if game:
-			game.player_hit()
+		if game and game.shield:
+			# The bubble pops instead — no life lost, and the crab dozes off.
+			game.shield = false
+			game._popup("Bubble saved you!", global_position + Vector3(0, 1.8, 0),
+				Color(0.6, 0.85, 1.0))
+			Sfx.hit()
+			invincible_for = 1.0
+			if area.has_method("nap"):
+				area.nap(4.0)
+			var saved_away := (global_position - area.global_position)
+			saved_away.y = 0
+			if saved_away.length() > 0.01:
+				velocity = saved_away.normalized() * 6.0 + Vector3.UP * 6.0
+			return
+		Sfx.hit()
+		var g := get_tree().get_first_node_in_group("game")
+		if g:
+			g.player_hit()
 		# Bounce back a little so it feels fair, not punishing.
 		invincible_for = 1.5
 		var away := (global_position - area.global_position)

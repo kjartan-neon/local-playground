@@ -207,6 +207,7 @@ static func _build_ridge(world: Node3D) -> Dictionary:
 		[Color(0.95, 0.6, 0.25), Color(0.9, 0.45, 0.2), Color(0.95, 0.75, 0.35)])
 	_scatter_coins(world, spots, tuft_rng, 5)
 	_scatter_hearts(world, spots, tuft_rng, 1)
+	_scatter_shields(world, spots, tuft_rng, 1)
 
 	# One pinchy crab guards the middle of the ridge — a first taste of danger
 	# that is easy to hop over. It stays leashed to its patch of the island.
@@ -350,6 +351,8 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 	_scatter_coins(world, spots, tuft_rng, mini(4 + level_index / 3, 7))
 	if level_index >= 3:
 		_scatter_hearts(world, spots, tuft_rng, 2 if level_index >= 6 else 1)
+	if level_index >= 2:
+		_scatter_shields(world, spots, tuft_rng, 1)
 
 	# Pinchy crabs guard the late islands — never on the start island, the
 	# bunny's island, or an island that already has a veggie on it (no forced
@@ -411,6 +414,19 @@ static func _scatter_hearts(world: Node3D, spots: Array[Vector3],
 		heart.position = spots[s] + Vector3(rng.randf_range(-1.5, 1.5), 1.1,
 			rng.randf_range(-1.5, 1.5))
 		world.add_child(heart)
+
+
+static func _scatter_shields(world: Node3D, spots: Array[Vector3],
+		rng: RandomNumberGenerator, count: int) -> void:
+	## Shield bubbles on the crab islands — a bubble before the pinch makes
+	## the crabs fair game to hop near.
+	for i in count:
+		var s: int = rng.randi_range(maxi(1, spots.size() / 2), spots.size() - 1)
+		var p := PickupScript.new()
+		p.kind = "shield"
+		p.position = spots[s] + Vector3(rng.randf_range(-1.2, 1.2), 1.15,
+			rng.randf_range(-1.2, 1.2))
+		world.add_child(p)
 
 
 static func _scatter_tufts(world: Node3D, center: Vector3, width: float,

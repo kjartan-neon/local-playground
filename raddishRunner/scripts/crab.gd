@@ -17,6 +17,14 @@ var _timer := 0.0
 var _vel := Vector3.ZERO
 var _target_yaw := 0.0
 var _squash := 0.0
+var _nap := 0.0  # seconds left dozing off (after a bubble pop)
+
+
+func nap(seconds: float) -> void:
+	## Doze off peacefully — the crab stops hopping for a little while.
+	_nap = maxf(_nap, seconds)
+	_vel.x = 0.0
+	_vel.z = 0.0
 
 var model: Node3D
 
@@ -45,6 +53,20 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_vel.y -= 14.0 * delta
 	_timer -= delta
+
+	if _nap > 0.0:
+		# Dozing: no hops, just settle to the sand with a sleepy wobble.
+		_nap -= delta
+		_vel.x = move_toward(_vel.x, 0.0, 6.0 * delta)
+		_vel.z = move_toward(_vel.z, 0.0, 6.0 * delta)
+		position += _vel * delta
+		if global_position.y < post.y:
+			global_position.y = post.y
+			if _vel.y < 0.0:
+				_vel.y = 0.0
+		model.rotation.z = sin(Time.get_ticks_msec() * 0.004) * 0.15
+		return
+	model.rotation.z = 0.0
 
 	var grounded := _vel.y <= 0.001 and global_position.y <= post.y + 0.05
 	if _timer <= 0.0 and grounded:

@@ -50,6 +50,10 @@ func _on_area_entered(area: Area3D) -> void:
 			Sfx.collect(3)
 			if game:
 				game.on_heart(global_position)
+		"shield":
+			Sfx.collect(2)
+			if game:
+				game.on_shield(global_position)
 	_free_pop()
 
 
@@ -71,6 +75,8 @@ func _build_model() -> Node3D:
 			_build_coin(root)
 		"heart":
 			_build_heart(root)
+		"shield":
+			_build_shield(root)
 		_:
 			_build_coin(root)
 	return root
@@ -126,3 +132,33 @@ static func _build_heart(root: Node3D) -> void:
 	tm.rotation.x = PI  # point downward
 	tm.position = Vector3(0, -0.1, 0)
 	root.add_child(tm)
+
+
+static func _build_shield(root: Node3D) -> void:
+	## A bubbly blue orb — grab it to wrap the radish in a protective bubble.
+	var bub := StandardMaterial3D.new()
+	bub.albedo_color = Color(0.55, 0.85, 1.0, 0.55)
+	bub.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bub.roughness = 0.1
+	bub.emission_enabled = true
+	bub.emission = Color(0.4, 0.7, 1.0)
+	bub.emission_energy_multiplier = 0.8
+
+	var sph := SphereMesh.new()
+	sph.radius = 0.32
+	sph.height = 0.64
+	var sm := MeshInstance3D.new()
+	sm.mesh = sph
+	sm.material_override = bub
+	root.add_child(sm)
+
+	# A tiny highlight so it reads as a bubble.
+	var shine := SphereMesh.new()
+	shine.radius = 0.07
+	shine.height = 0.08
+	var hm := MeshInstance3D.new()
+	hm.mesh = shine
+	hm.material_override = StandardMaterial3D.new()
+	hm.material_override.albedo_color = Color.WHITE
+	hm.position = Vector3(-0.12, 0.14, 0.12)
+	root.add_child(hm)

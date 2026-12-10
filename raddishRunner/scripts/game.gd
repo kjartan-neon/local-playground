@@ -24,6 +24,10 @@ var veggies_total := 0
 # active veggie combo when one is running, and every 10th coin pays a bonus.
 var coin_count := 0
 
+# Shield bubble: when up, it absorbs one crab pinch — no life lost, and the
+# pinched crab dozes off for a moment.
+var shield := false
+
 # Combo: veggies grabbed in quick succession multiply their points, up to ×4.
 # Getting pinched by a crab breaks the chain — danger has a cost beyond lives.
 const COMBO_WINDOW := 4.0
@@ -289,6 +293,7 @@ func _start_level() -> void:
 	veggies_collected = 0
 	combo = 0
 	combo_timer = 0.0
+	shield = false  # bubbles don't survive to the next level
 	overlay.visible = false
 
 	world = _new_world()
@@ -355,6 +360,13 @@ func on_coin(pos: Vector3) -> void:
 		_popup("+250 TREASURE!", pos + Vector3(0, 2.4, 0), Color(1.0, 0.7, 0.1))
 		Sfx.clear()
 	_update_hud()
+
+
+func on_shield(pos: Vector3) -> void:
+	## Wrap the radish in a protective bubble — the next crab pinch pops it
+	## instead of costing a life.
+	shield = true
+	_popup("Shield bubble!", pos + Vector3(0, 1.6, 0), Color(0.6, 0.85, 1.0))
 
 
 func on_heart(pos: Vector3) -> void:
