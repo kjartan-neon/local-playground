@@ -75,6 +75,10 @@ func _on_area_entered(area: Area3D) -> void:
 			Sfx.collect(2)
 			if game:
 				game.on_magnet(global_position)
+		"speed":
+			Sfx.collect(2)
+			if game:
+				game.on_speed(global_position)
 	_free_pop()
 
 
@@ -109,6 +113,8 @@ func _build_model() -> Node3D:
 			_build_bounce(root)
 		"magnet":
 			_build_magnet(root)
+		"speed":
+			_build_speed(root)
 		_:
 			_build_coin(root)
 	return root
@@ -278,3 +284,45 @@ static func _build_magnet(root: Node3D) -> void:
 		cm.material_override = tip
 		cm.position = Vector3(side * 0.26, 0.02, 0)
 		root.add_child(cm)
+
+
+static func _build_speed(root: Node3D) -> void:
+	## A pair of speedy winged sneakers — grab them for a burst of speed.
+	var shoe_mat := StandardMaterial3D.new()
+	shoe_mat.albedo_color = Color(0.25, 0.55, 0.95)
+	shoe_mat.roughness = 0.5
+	var sole_mat := StandardMaterial3D.new()
+	sole_mat.albedo_color = Color(0.95, 0.95, 0.98)
+	var wing_mat := StandardMaterial3D.new()
+	wing_mat.albedo_color = Color(1.0, 0.9, 0.4)
+	wing_mat.emission_enabled = true
+	wing_mat.emission = Color(1.0, 0.8, 0.3)
+	wing_mat.emission_energy_multiplier = 0.8
+
+	for side in [-1, 1]:
+		var shoe := BoxMesh.new()
+		shoe.size = Vector3(0.16, 0.12, 0.34)
+		var sm := MeshInstance3D.new()
+		sm.mesh = shoe
+		sm.material_override = shoe_mat
+		sm.position = Vector3(side * 0.14, 0.1, 0)
+		sm.rotation.y = side * 0.25
+		root.add_child(sm)
+
+		var sole := BoxMesh.new()
+		sole.size = Vector3(0.18, 0.05, 0.36)
+		var om := MeshInstance3D.new()
+		om.mesh = sole
+		om.material_override = sole_mat
+		om.position = Vector3(side * 0.14, 0.03, 0)
+		om.rotation.y = side * 0.25
+		root.add_child(om)
+
+		var wing := BoxMesh.new()
+		wing.size = Vector3(0.04, 0.1, 0.16)
+		var wm := MeshInstance3D.new()
+		wm.mesh = wing
+		wm.material_override = wing_mat
+		wm.position = Vector3(side * 0.24, 0.18, -0.06)
+		wm.rotation.z = side * 0.5
+		root.add_child(wm)

@@ -34,6 +34,11 @@ var magnet_timer := 0.0
 const MAGNET_TIME := 8.0
 const MAGNET_RADIUS := 7.0
 
+# Speed boost: winged sneakers make the radish zoom (and hop a little
+# higher) for a few seconds — big islands cross in no time.
+var speed_timer := 0.0
+const SPEED_TIME := 7.0
+
 # Combo: veggies grabbed in quick succession multiply their points, up to ×4.
 # Getting pinched by a crab breaks the chain — danger has a cost beyond lives.
 const COMBO_WINDOW := 4.0
@@ -155,6 +160,9 @@ func _process(delta: float) -> void:
 	# Veggie magnet hums down.
 	if magnet_timer > 0.0 and state == State.PLAYING:
 		magnet_timer = maxf(magnet_timer - delta, 0.0)
+	# Winged sneakers fade out.
+	if speed_timer > 0.0 and state == State.PLAYING:
+		speed_timer = maxf(speed_timer - delta, 0.0)
 
 
 func _after(seconds: float, callable: Callable) -> void:
@@ -304,6 +312,7 @@ func _start_level() -> void:
 	combo_timer = 0.0
 	shield = false  # bubbles don't survive to the next level
 	magnet_timer = 0.0
+	speed_timer = 0.0
 	overlay.visible = false
 
 	world = _new_world()
@@ -370,6 +379,12 @@ func on_coin(pos: Vector3) -> void:
 		_popup("+250 TREASURE!", pos + Vector3(0, 2.4, 0), Color(1.0, 0.7, 0.1))
 		Sfx.clear()
 	_update_hud()
+
+
+func on_speed(pos: Vector3) -> void:
+	## Winged sneakers: zoom and a springier hop for a few seconds.
+	speed_timer = SPEED_TIME
+	_popup("Speed boost!", pos + Vector3(0, 1.6, 0), Color(0.4, 0.7, 1.0))
 
 
 func on_magnet(pos: Vector3) -> void:

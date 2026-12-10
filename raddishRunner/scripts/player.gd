@@ -114,8 +114,12 @@ func _physics_process(delta: float) -> void:
 			right = right.normalized()
 			wish = (right * input_dir.x + fwd * input_dir.y).normalized()
 
+	# Winged sneakers: zoom while the game's speed_timer runs.
+	var game := get_tree().get_first_node_in_group("game")
+	var boost: float = 1.35 if (game != null and game.speed_timer > 0.0) else 1.0
+
 	if wish != Vector3.ZERO:
-		var target := wish * SPEED
+		var target := wish * SPEED * boost
 		velocity.x = move_toward(velocity.x, target.x, ACCEL * delta)
 		velocity.z = move_toward(velocity.z, target.z, ACCEL * delta)
 		# Face movement direction smoothly.
@@ -139,7 +143,7 @@ func _physics_process(delta: float) -> void:
 
 	var jump := _debug_jump or _jump_buffer > 0.0 or Input.is_action_just_pressed("jump")
 	if jump and _coyote > 0.0:
-		velocity.y = JUMP_VELOCITY
+		velocity.y = JUMP_VELOCITY * (1.1 if boost > 1.0 else 1.0)
 		_hop_squash = 1.0
 		_jump_buffer = 0.0
 		_coyote = 0.0
@@ -166,7 +170,6 @@ func _physics_process(delta: float) -> void:
 		_splash()
 		Sfx.fall()
 		Sfx.splash()
-		var game := get_tree().get_first_node_in_group("game")
 		if game:
 			game.player_fell(global_position)
 		return
@@ -179,7 +182,6 @@ func _physics_process(delta: float) -> void:
 		model.visible = true
 
 	# Keep the shield bubble in sync with the game state; slow spin for flair.
-	var game := get_tree().get_first_node_in_group("game")
 	var has_shield: bool = game != null and game.shield
 	if shield_bubble.visible != has_shield:
 		shield_bubble.visible = has_shield

@@ -211,6 +211,7 @@ static func _build_ridge(world: Node3D) -> Dictionary:
 	_scatter_shields(world, spots, tuft_rng, 1)
 	_scatter_bounce(world, [spots[0]], tuft_rng, 1)
 	_scatter_magnets(world, spots, tuft_rng, 1)
+	_scatter_speeds(world, spots, tuft_rng, 1)
 
 	# One pinchy crab guards the middle of the ridge — a first taste of danger
 	# that is easy to hop over. It stays leashed to its patch of the island.
@@ -361,6 +362,8 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 		_scatter_bounce(world, spots, tuft_rng, 1)  # one extra mid-path shroom
 	if level_index >= 3:
 		_scatter_magnets(world, spots, tuft_rng, 1)
+	if level_index >= 1:
+		_scatter_speeds(world, spots, tuft_rng, 1)
 
 	# Pinchy crabs guard the late islands — never on the start island, the
 	# bunny's island, or an island that already has a veggie on it (no forced
@@ -422,6 +425,18 @@ static func _scatter_hearts(world: Node3D, spots: Array[Vector3],
 		heart.position = spots[s] + Vector3(rng.randf_range(-1.5, 1.5), 1.1,
 			rng.randf_range(-1.5, 1.5))
 		world.add_child(heart)
+
+
+static func _scatter_speeds(world: Node3D, spots: Array[Vector3],
+		rng: RandomNumberGenerator, count: int) -> void:
+	## Winged sneakers on the wide-open islands — zoom across the big gaps.
+	for i in count:
+		var s: int = rng.randi_range(0, maxi(1, spots.size() - 2))
+		var p := PickupScript.new()
+		p.kind = "speed"
+		p.position = spots[s] + Vector3(rng.randf_range(-1.2, 1.2), 1.15,
+			rng.randf_range(-1.2, 1.2))
+		world.add_child(p)
 
 
 static func _scatter_shields(world: Node3D, spots: Array[Vector3],
