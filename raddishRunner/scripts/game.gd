@@ -538,12 +538,21 @@ func bunny_reached() -> void:
 	get_tree().paused = true
 	touch_layer.visible = false
 	score += lives * 100  # bonus for healthy hopping
+	# Mercy heart: clearing a level pays a life back — the journey gets
+	# gentler the further you get (or treasure when already full).
+	var mercy := ""
+	if lives < MAX_LIVES:
+		lives += 1
+		mercy = "+1 LIFE"
+	else:
+		score += 500
+		mercy = "+500"
 	_update_hud()
 	Sfx.clear()
 	var final := level_index + 1 >= LEVEL_COUNT
 	if _autoplay:
-		print("[AUTOPLAY] bunny reached — level %d cleared! score=%d lives=%d" % [
-			level_index + 1, score, lives])
+		print("[AUTOPLAY] bunny reached — level %d cleared! score=%d lives=%d mercy=%s" % [
+			level_index + 1, score, lives, mercy])
 		_after(0.6, func():
 			if final:
 				show_win()
@@ -554,7 +563,7 @@ func bunny_reached() -> void:
 		show_win()
 	else:
 		_set_overlay_panel("Thank you for helping me!",
-			"The bunny wiggles with joy — every veggie is back home!\nHealthy-hopper bonus +%d. On to level %d!" % [lives * 100, level_index + 2],
+			"The bunny wiggles with joy — every veggie is back home!\nHealthy-hopper bonus +%d and mercy %s. On to level %d!" % [lives * 100, mercy, level_index + 2],
 			[], [])
 		_after(1.6, _next_level)
 
