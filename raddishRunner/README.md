@@ -60,6 +60,12 @@ headers (`Cross-Origin-Opener-Policy: same-origin`,
 requires. A copy of those headers also lives in `build/_headers` for
 drag-and-drop deploys.
 
+## Deploying to GitHub Pages
+
+The `Deploy Radish Runner to GitHub Pages` workflow publishes `build/` whenever
+it changes on `main`. You can also run it manually from the Actions tab. The
+game is available at <https://kjartan-neon.github.io/local-playground/>.
+
 ## Tech notes
 
 - Everything is procedural: meshes, materials and sound effects are generated
