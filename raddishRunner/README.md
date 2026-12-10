@@ -62,9 +62,11 @@ drag-and-drop deploys.
 
 ## Deploying to GitHub Pages
 
-The `Deploy Radish Runner to GitHub Pages` workflow publishes `build/` whenever
-it changes on `main`. You can also run it manually from the Actions tab. The
-game is available at <https://kjartan-neon.github.io/local-playground/>.
+Enable GitHub Pages once in the repository's **Settings → Pages**, selecting
+**GitHub Actions** as the build and deployment source. The `Deploy Radish Runner
+to GitHub Pages` workflow then publishes `build/` whenever it changes on
+`main`. You can also run it manually from the Actions tab. The game will be
+available at <https://kjartan-neon.github.io/local-playground/>.
 
 ## Tech notes
 
