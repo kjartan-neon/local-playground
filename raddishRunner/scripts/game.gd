@@ -368,6 +368,16 @@ func _on_veggie_collected(points: int, pos: Vector3) -> void:
 	_popup("+%d" % earned if combo < 2 else "+%d  ×%d!" % [earned, combo],
 		pos + Vector3(0, 1.6, 0), color)
 	_update_hud()
+	# Every 5th veggie rescued pays a heart back — steady rescue earns lives.
+	if veggies_collected > 0 and veggies_collected % 5 == 0:
+		if lives < MAX_LIVES:
+			lives += 1
+			_popup("+1 LIFE!", pos + Vector3(0, 2.6, 0), Color(1.0, 0.4, 0.5))
+			Sfx.collect(3)
+		else:
+			score += 200
+			_popup("+200", pos + Vector3(0, 2.6, 0), Color(1.0, 0.4, 0.5))
+		_update_hud()
 	if _autoplay:
 		print("[AUTOPLAY] veggie %d/%d collected — score=%d combo=%d" % [
 			veggies_collected, veggies_total, score, combo])
