@@ -79,6 +79,10 @@ func _on_area_entered(area: Area3D) -> void:
 			Sfx.collect(2)
 			if game:
 				game.on_speed(global_position)
+		"clock":
+			Sfx.collect(2)
+			if game:
+				game.on_clock(global_position)
 	_free_pop()
 
 
@@ -115,6 +119,8 @@ func _build_model() -> Node3D:
 			_build_magnet(root)
 		"speed":
 			_build_speed(root)
+		"clock":
+			_build_clock(root)
 		_:
 			_build_coin(root)
 	return root
@@ -326,3 +332,67 @@ static func _build_speed(root: Node3D) -> void:
 		wm.position = Vector3(side * 0.24, 0.18, -0.06)
 		wm.rotation.z = side * 0.5
 		root.add_child(wm)
+
+
+static func _build_clock(root: Node3D) -> void:
+	## A golden pocket watch — grab it and the veggie combo stops ticking.
+	var gold := StandardMaterial3D.new()
+	gold.albedo_color = Color(1.0, 0.8, 0.3)
+	gold.roughness = 0.35
+	gold.metallic = 0.5
+	gold.emission_enabled = true
+	gold.emission = Color(0.9, 0.7, 0.2)
+	gold.emission_energy_multiplier = 0.5
+
+	var face := CylinderMesh.new()
+	face.top_radius = 0.26
+	face.bottom_radius = 0.26
+	face.height = 0.06
+	var fm := MeshInstance3D.new()
+	fm.mesh = face
+	fm.material_override = gold
+	fm.rotation.x = PI / 2.0
+	root.add_child(fm)
+
+	# White face inset.
+	var dial := CylinderMesh.new()
+	dial.top_radius = 0.21
+	dial.bottom_radius = 0.21
+	dial.height = 0.02
+	var dm := MeshInstance3D.new()
+	dm.mesh = dial
+	dm.material_override = StandardMaterial3D.new()
+	dm.material_override.albedo_color = Color(0.98, 0.96, 0.9)
+	dm.rotation.x = PI / 2.0
+	dm.position = Vector3(0, 0, 0.04)
+	root.add_child(dm)
+
+	# Two little hands.
+	var hand_mat := StandardMaterial3D.new()
+	hand_mat.albedo_color = Color(0.2, 0.2, 0.25)
+	var hour := BoxMesh.new()
+	hour.size = Vector3(0.03, 0.12, 0.02)
+	var hm := MeshInstance3D.new()
+	hm.mesh = hour
+	hm.material_override = hand_mat
+	hm.position = Vector3(0, 0.05, 0.06)
+	root.add_child(hm)
+	var minute := BoxMesh.new()
+	minute.size = Vector3(0.03, 0.18, 0.02)
+	var mm := MeshInstance3D.new()
+	mm.mesh = minute
+	mm.material_override = hand_mat
+	mm.position = Vector3(0.06, 0.03, 0.06)
+	mm.rotation.z = -1.1
+	root.add_child(mm)
+
+	# The little crown on top.
+	var crown := CylinderMesh.new()
+	crown.top_radius = 0.05
+	crown.bottom_radius = 0.05
+	crown.height = 0.06
+	var cm := MeshInstance3D.new()
+	cm.mesh = crown
+	cm.material_override = gold
+	cm.position = Vector3(0, 0.3, 0)
+	root.add_child(cm)

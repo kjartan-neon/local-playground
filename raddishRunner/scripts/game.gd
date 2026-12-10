@@ -39,6 +39,11 @@ const MAGNET_RADIUS := 7.0
 var speed_timer := 0.0
 const SPEED_TIME := 7.0
 
+# Combo clock: a golden pocket watch. While it runs, the veggie combo stops
+# ticking down — chain longer without hurrying.
+var combo_clock := 0.0
+const COMBO_CLOCK_TIME := 6.0
+
 # Combo: veggies grabbed in quick succession multiply their points, up to ×4.
 # Getting pinched by a crab breaks the chain — danger has a cost beyond lives.
 const COMBO_WINDOW := 4.0
@@ -152,7 +157,10 @@ func _process(delta: float) -> void:
 	if _autoplay and state == State.PLAYING:
 		_autoplay_tick(delta)
 	# Combo chain cools down between veggies.
-	if combo_timer > 0.0 and state == State.PLAYING:
+	if combo_clock > 0.0 and state == State.PLAYING:
+		# The pocket watch is running — the combo doesn't tick down.
+		combo_clock = maxf(combo_clock - delta, 0.0)
+	elif combo_timer > 0.0 and state == State.PLAYING:
 		combo_timer -= delta
 		if combo_timer <= 0.0 and combo > 0:
 			combo = 0
@@ -313,6 +321,7 @@ func _start_level() -> void:
 	shield = false  # bubbles don't survive to the next level
 	magnet_timer = 0.0
 	speed_timer = 0.0
+	combo_clock = 0.0
 	overlay.visible = false
 
 	world = _new_world()
@@ -379,6 +388,12 @@ func on_coin(pos: Vector3) -> void:
 		_popup("+250 TREASURE!", pos + Vector3(0, 2.4, 0), Color(1.0, 0.7, 0.1))
 		Sfx.clear()
 	_update_hud()
+
+
+func on_clock(pos: Vector3) -> void:
+	## The veggie combo stops ticking for a few seconds — chain freely.
+	combo_clock = COMBO_CLOCK_TIME
+	_popup("Combo clock!", pos + Vector3(0, 1.6, 0), Color(1.0, 0.8, 0.3))
 
 
 func on_speed(pos: Vector3) -> void:
