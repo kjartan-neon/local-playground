@@ -31,13 +31,30 @@ func _process(delta: float) -> void:
 	if taken:
 		return
 	_t += delta
+	if kind == "bounce":
+		return  # shrooms stay rooted — only squash when boinged
 	# Gentle spin + bob so it catches the eye from a distance.
 	model.rotation.y = _t * 2.2
 	model.position.y = 0.1 + abs(sin(_t * 2.0)) * 0.18
 
 
 func _on_area_entered(area: Area3D) -> void:
-	if taken or not area.is_in_group("player"):
+	if not area.is_in_group("player"):
+		return
+	if kind == "bounce":
+		# A bounce shroom only fires when the radish lands ON it from above
+		# (falling), never when merely walking past on flat ground. The area
+		# that enters is the player's sensor — its parent is the radish body.
+		var body: Node3D = area.get_parent()
+		if body is CharacterBody3D and body.has_method("bounce"):
+			var vel = body.get("velocity")
+			if vel is Vector3 and vel.y < -0.5 and \
+					global_position.y < body.global_position.y:
+				body.call("bounce", 13.5)
+				Sfx.jump()
+				_squash_anim()
+		return
+	if taken:
 		return
 	taken = true
 	var game := get_tree().get_first_node_in_group("game")
@@ -55,6 +72,13 @@ func _on_area_entered(area: Area3D) -> void:
 			if game:
 				game.on_shield(global_position)
 	_free_pop()
+
+
+func _squash_anim() -> void:
+	## Squash-and-stretch pop when the radish boings off the cap.
+	var tw := create_tween()
+	tw.tween_property(model, "scale:y", 0.5, 0.08)
+	tw.tween_property(model, "scale:y", 1.0, 0.25).set_ease(Tween.EASE_OUT)
 
 
 func _free_pop() -> void:
@@ -77,6 +101,8 @@ func _build_model() -> Node3D:
 			_build_heart(root)
 		"shield":
 			_build_shield(root)
+		"bounce":
+			_build_bounce(root)
 		_:
 			_build_coin(root)
 	return root
@@ -162,3 +188,44 @@ static func _build_shield(root: Node3D) -> void:
 	hm.material_override.albedo_color = Color.WHITE
 	hm.position = Vector3(-0.12, 0.14, 0.12)
 	root.add_child(hm)
+
+
+static func _build_bounce(root: Node3D) -> void:
+	## A big springy toadstool — land on the cap from above and boing!
+	var stem := CylinderMesh.new()
+	stem.top_radius = 0.16
+	stem.bottom_radius = 0.2
+	stem.height = 0.35
+	var sm := MeshInstance3D.new()
+	sm.mesh = stem
+	sm.material_override = StandardMaterial3D.new()
+	sm.material_override.albedo_color = Color(0.95, 0.9, 0.78)
+	sm.position = Vector3(0, 0.17, 0)
+	root.add_child(sm)
+
+	var cap := SphereMesh.new()
+	cap.radius = 0.5
+	cap.height = 0.5
+	var cm := MeshInstance3D.new()
+	cm.mesh = cap
+	var cap_mat := StandardMaterial3D.new()
+	cap_mat.albedo_color = Color(0.95, 0.45, 0.25)
+	cap_mat.roughness = 0.5
+	cm.material_override = cap_mat
+	cm.position = Vector3(0, 0.42, 0)
+	cm.scale = Vector3(1.0, 0.75, 1.0)
+	root.add_child(cm)
+
+	# Pale speckles so it reads as a friendly bouncy shroom.
+	var spot_mat := StandardMaterial3D.new()
+	spot_mat.albedo_color = Color(1.0, 0.95, 0.85)
+	for i in 4:
+		var spot := SphereMesh.new()
+		spot.radius = 0.07
+		spot.height = 0.05
+		var pm := MeshInstance3D.new()
+		pm.mesh = spot
+		pm.material_override = spot_mat
+		var ang := i * TAU / 4.0 + 0.4
+		pm.position = Vector3(sin(ang) * 0.3, 0.55, cos(ang) * 0.3)
+		root.add_child(pm)

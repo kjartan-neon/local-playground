@@ -133,6 +133,7 @@ static func _build_meadow(world: Node3D) -> Dictionary:
 	_add_float_rocks(world, spots[6], tuft_rng, 2)
 	_scatter_coins(world, spots, tuft_rng, 6)
 	_scatter_coins(world, [Vector3(-5.5, 0.5, 2)], tuft_rng, 2)
+	_scatter_bounce(world, [spots[0]], tuft_rng, 1)
 
 	var kinds := ["carrot", "tomato", "corn", "eggplant"]
 	var veggie_spots := [
@@ -208,6 +209,7 @@ static func _build_ridge(world: Node3D) -> Dictionary:
 	_scatter_coins(world, spots, tuft_rng, 5)
 	_scatter_hearts(world, spots, tuft_rng, 1)
 	_scatter_shields(world, spots, tuft_rng, 1)
+	_scatter_bounce(world, [spots[0]], tuft_rng, 1)
 
 	# One pinchy crab guards the middle of the ridge — a first taste of danger
 	# that is easy to hop over. It stays leashed to its patch of the island.
@@ -353,6 +355,9 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 		_scatter_hearts(world, spots, tuft_rng, 2 if level_index >= 6 else 1)
 	if level_index >= 2:
 		_scatter_shields(world, spots, tuft_rng, 1)
+	_scatter_bounce(world, [spots[0]], tuft_rng, 1)
+	if level_index >= 4:
+		_scatter_bounce(world, spots, tuft_rng, 1)  # one extra mid-path shroom
 
 	# Pinchy crabs guard the late islands — never on the start island, the
 	# bunny's island, or an island that already has a veggie on it (no forced
@@ -427,6 +432,19 @@ static func _scatter_shields(world: Node3D, spots: Array[Vector3],
 		p.position = spots[s] + Vector3(rng.randf_range(-1.2, 1.2), 1.15,
 			rng.randf_range(-1.2, 1.2))
 		world.add_child(p)
+
+
+static func _scatter_bounce(world: Node3D, spots: Array[Vector3],
+		rng: RandomNumberGenerator, count: int) -> void:
+	## Springy toadstools standing on island ground — boing up for a fun
+	## shortcut or a higher reach. Placed away from island rims.
+	for i in count:
+		var s: int = rng.randi_range(0, spots.size() - 1)
+		var shroom := PickupScript.new()
+		shroom.kind = "bounce"
+		shroom.position = spots[s] + Vector3(rng.randf_range(-1.2, 1.2), 0.5,
+			rng.randf_range(-1.2, 1.2))
+		world.add_child(shroom)
 
 
 static func _scatter_tufts(world: Node3D, center: Vector3, width: float,

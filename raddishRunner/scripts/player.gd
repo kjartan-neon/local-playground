@@ -209,6 +209,14 @@ func request_jump() -> void:
 	_jump_buffer = JUMP_BUFFER
 
 
+func bounce(power: float) -> void:
+	## Launched by a bounce shroom — a big upward boost, squash, and a fresh
+	## double jump (boings are fun, not punishing).
+	velocity.y = power
+	_hop_squash = 1.0
+	_air_jumps = AIR_JUMPS
+
+
 func _splash() -> void:
 	## Blue-white splash where the radish hit the water.
 	var p := GPUParticles3D.new()
