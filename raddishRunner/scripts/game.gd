@@ -196,6 +196,41 @@ func _update_guide_arrow() -> void:
 	guide_arrow.modulate.a = clampf(1.2 - dist / 60.0, 0.35, 1.0)
 
 
+func _confetti_burst(at: Vector3) -> void:
+	## A cheer of colorful paper bits shooting up and fluttering away.
+	if world == null:
+		return
+	var host := Node3D.new()
+	host.position = at
+	world.add_child(host)
+	for i in 36:
+		var bit := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.14, 0.03, 0.2)
+		bit.mesh = box
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color.from_hsv(randf(), 0.75, 1.0)
+		mat.emission_enabled = true
+		mat.emission = mat.albedo_color
+		mat.emission_energy_multiplier = 0.6
+		bit.material_override = mat
+		bit.position = Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4))
+		host.add_child(bit)
+		var up := Vector3(randf_range(-2.2, 2.2), randf_range(1.8, 3.4),
+			randf_range(-2.2, 2.2))
+		var tw := create_tween()
+		tw.tween_property(bit, "position", bit.position + up, 0.5) \
+			.set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(bit, "rotation:y", randf_range(-PI, PI), 0.5)
+		var down := tw.chain()
+		down.tween_property(bit, "position", bit.position + up + Vector3(0, -3.0, 0), 0.9) \
+			.set_ease(Tween.EASE_IN)
+		down.parallel().tween_property(bit, "scale", Vector3.ZERO, 0.9)
+	var clean := create_tween()
+	clean.tween_interval(2.0)
+	clean.tween_callback(host.queue_free)
+
+
 func _nearest_veggie() -> Node3D:
 	## The closest uncollected veggie to the radish, or null if none remain.
 	var best: Node3D = null
@@ -549,6 +584,7 @@ func bunny_reached() -> void:
 		mercy = "+500"
 	_update_hud()
 	Sfx.clear()
+	_confetti_burst(player.global_position + Vector3(0, 1.5, 0))
 	var final := level_index + 1 >= LEVEL_COUNT
 	if _autoplay:
 		print("[AUTOPLAY] bunny reached — level %d cleared! score=%d lives=%d mercy=%s" % [
