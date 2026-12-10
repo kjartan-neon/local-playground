@@ -344,11 +344,16 @@ func _on_veggie_collected(points: int, pos: Vector3) -> void:
 
 func on_coin(pos: Vector3) -> void:
 	## A golden coin: +25, or +25 × combo while a veggie combo is running —
-	## coins reward exploring the islands between rescues.
+	## coins reward exploring the islands between rescues. Every 10th coin
+	## pays a +250 treasure bonus on top.
 	coin_count += 1
 	var earned := 25 * maxi(combo, 1)
 	score += earned
 	_popup("+%d" % earned, pos + Vector3(0, 1.2, 0), Color(1.0, 0.85, 0.25))
+	if coin_count % 10 == 0:
+		score += 250
+		_popup("+250 TREASURE!", pos + Vector3(0, 2.4, 0), Color(1.0, 0.7, 0.1))
+		Sfx.clear()
 	_update_hud()
 
 
