@@ -28,6 +28,12 @@ var coin_count := 0
 # pinched crab dozes off for a moment.
 var shield := false
 
+# Veggie magnet: while this timer runs, nearby veggies drift over to the
+# radish — rescue without the precise hop.
+var magnet_timer := 0.0
+const MAGNET_TIME := 8.0
+const MAGNET_RADIUS := 7.0
+
 # Combo: veggies grabbed in quick succession multiply their points, up to ×4.
 # Getting pinched by a crab breaks the chain — danger has a cost beyond lives.
 const COMBO_WINDOW := 4.0
@@ -146,6 +152,9 @@ func _process(delta: float) -> void:
 		if combo_timer <= 0.0 and combo > 0:
 			combo = 0
 			_update_hud()
+	# Veggie magnet hums down.
+	if magnet_timer > 0.0 and state == State.PLAYING:
+		magnet_timer = maxf(magnet_timer - delta, 0.0)
 
 
 func _after(seconds: float, callable: Callable) -> void:
@@ -294,6 +303,7 @@ func _start_level() -> void:
 	combo = 0
 	combo_timer = 0.0
 	shield = false  # bubbles don't survive to the next level
+	magnet_timer = 0.0
 	overlay.visible = false
 
 	world = _new_world()
@@ -360,6 +370,12 @@ func on_coin(pos: Vector3) -> void:
 		_popup("+250 TREASURE!", pos + Vector3(0, 2.4, 0), Color(1.0, 0.7, 0.1))
 		Sfx.clear()
 	_update_hud()
+
+
+func on_magnet(pos: Vector3) -> void:
+	## nearby veggies float over to the radish for a few seconds.
+	magnet_timer = MAGNET_TIME
+	_popup("Veggie magnet!", pos + Vector3(0, 1.6, 0), Color(0.9, 0.3, 0.3))
 
 
 func on_shield(pos: Vector3) -> void:

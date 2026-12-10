@@ -35,6 +35,17 @@ func _process(delta: float) -> void:
 	model.position.y = 0.15 + abs(sin(_time * 2.0)) * 0.3
 	model.rotation.y = _time * 1.5
 
+	# Veggie magnet: uncollected veggies within range drift over to the
+	# radish, so a single grab can rescue a whole cluster.
+	var game := get_tree().get_first_node_in_group("game")
+	if game != null and game.magnet_timer > 0.0:
+		var ply := get_tree().get_first_node_in_group("player")
+		if ply is Node3D:
+			var to: Vector3 = (ply as Node3D).global_position - global_position
+			to.y = 0
+			if to.length() < game.MAGNET_RADIUS:
+				global_position += to.normalized() * 3.5 * delta
+
 
 func _on_area_entered(area: Area3D) -> void:
 	if collected or not area.is_in_group("player"):

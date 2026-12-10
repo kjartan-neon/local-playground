@@ -210,6 +210,7 @@ static func _build_ridge(world: Node3D) -> Dictionary:
 	_scatter_hearts(world, spots, tuft_rng, 1)
 	_scatter_shields(world, spots, tuft_rng, 1)
 	_scatter_bounce(world, [spots[0]], tuft_rng, 1)
+	_scatter_magnets(world, spots, tuft_rng, 1)
 
 	# One pinchy crab guards the middle of the ridge — a first taste of danger
 	# that is easy to hop over. It stays leashed to its patch of the island.
@@ -358,6 +359,8 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 	_scatter_bounce(world, [spots[0]], tuft_rng, 1)
 	if level_index >= 4:
 		_scatter_bounce(world, spots, tuft_rng, 1)  # one extra mid-path shroom
+	if level_index >= 3:
+		_scatter_magnets(world, spots, tuft_rng, 1)
 
 	# Pinchy crabs guard the late islands — never on the start island, the
 	# bunny's island, or an island that already has a veggie on it (no forced
@@ -445,6 +448,18 @@ static func _scatter_bounce(world: Node3D, spots: Array[Vector3],
 		shroom.position = spots[s] + Vector3(rng.randf_range(-1.2, 1.2), 0.5,
 			rng.randf_range(-1.2, 1.2))
 		world.add_child(shroom)
+
+
+static func _scatter_magnets(world: Node3D, spots: Array[Vector3],
+		rng: RandomNumberGenerator, count: int) -> void:
+	## Veggie magnets on the busier middle islands — a grab-and-glide assist.
+	for i in count:
+		var s: int = rng.randi_range(maxi(1, spots.size() / 3), maxi(1, spots.size() - 2))
+		var p := PickupScript.new()
+		p.kind = "magnet"
+		p.position = spots[s] + Vector3(rng.randf_range(-1.2, 1.2), 1.15,
+			rng.randf_range(-1.2, 1.2))
+		world.add_child(p)
 
 
 static func _scatter_tufts(world: Node3D, center: Vector3, width: float,

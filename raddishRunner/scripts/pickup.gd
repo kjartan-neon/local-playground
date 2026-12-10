@@ -71,6 +71,10 @@ func _on_area_entered(area: Area3D) -> void:
 			Sfx.collect(2)
 			if game:
 				game.on_shield(global_position)
+		"magnet":
+			Sfx.collect(2)
+			if game:
+				game.on_magnet(global_position)
 	_free_pop()
 
 
@@ -103,6 +107,8 @@ func _build_model() -> Node3D:
 			_build_shield(root)
 		"bounce":
 			_build_bounce(root)
+		"magnet":
+			_build_magnet(root)
 		_:
 			_build_coin(root)
 	return root
@@ -229,3 +235,46 @@ static func _build_bounce(root: Node3D) -> void:
 		var ang := i * TAU / 4.0 + 0.4
 		pm.position = Vector3(sin(ang) * 0.3, 0.55, cos(ang) * 0.3)
 		root.add_child(pm)
+
+
+static func _build_magnet(root: Node3D) -> void:
+	## A horseshoe magnet — grab it and nearby veggies float over to the
+	## radish for a few seconds. No hopping required.
+	var red := StandardMaterial3D.new()
+	red.albedo_color = Color(0.9, 0.2, 0.2)
+	red.roughness = 0.4
+	var tip := StandardMaterial3D.new()
+	tip.albedo_color = Color(0.9, 0.9, 0.95)
+	tip.roughness = 0.3
+	tip.metallic = 0.6
+
+	# The horseshoe: a torus cut in look via two legs + an arc of segments.
+	var arc := TorusMesh.new()
+	arc.inner_radius = 0.2
+	arc.outer_radius = 0.32
+	var am := MeshInstance3D.new()
+	am.mesh = arc
+	am.material_override = red
+	am.rotation.x = PI / 2.0
+	am.position = Vector3(0, 0.3, 0)
+	root.add_child(am)
+
+	for side in [-1, 1]:
+		var leg := CylinderMesh.new()
+		leg.top_radius = 0.12
+		leg.bottom_radius = 0.12
+		leg.height = 0.24
+		var lm := MeshInstance3D.new()
+		lm.mesh = leg
+		lm.material_override = red
+		lm.position = Vector3(side * 0.26, 0.14, 0)
+		root.add_child(lm)
+		var cap := CylinderMesh.new()
+		cap.top_radius = 0.12
+		cap.bottom_radius = 0.12
+		cap.height = 0.1
+		var cm := MeshInstance3D.new()
+		cm.mesh = cap
+		cm.material_override = tip
+		cm.position = Vector3(side * 0.26, 0.02, 0)
+		root.add_child(cm)
