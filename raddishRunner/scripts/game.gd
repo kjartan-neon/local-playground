@@ -65,6 +65,7 @@ var score_label: Label
 var veggie_label: Label
 var coin_label: Label
 var lives_label: Label
+var guide_arrow: Label  # HUD arrow pointing at the nearest veggie
 var level_label: Label
 var hint_label: Label
 var combo_label: Label
@@ -171,6 +172,44 @@ func _process(delta: float) -> void:
 	# Winged sneakers fade out.
 	if speed_timer > 0.0 and state == State.PLAYING:
 		speed_timer = maxf(speed_timer - delta, 0.0)
+	_update_guide_arrow()
+
+
+func _update_guide_arrow() -> void:
+	## Point the HUD arrow at the nearest uncollected veggie. Hidden when
+	## the radish is already right next to one (or between levels).
+	if guide_arrow == null:
+		return
+	var target := _nearest_veggie()
+	if state != State.PLAYING or target == null or player == null or camera == null:
+		guide_arrow.visible = false
+		return
+	var dir: Vector3 = target.global_position - player.global_position
+	var dist := dir.length()
+	if dist < 2.5:
+		guide_arrow.visible = false  # close enough to spot it ourselves
+		return
+	var rx := dir.dot(camera.global_basis.x)
+	var up := dir.dot(-camera.global_basis.z)  # screen-up component
+	guide_arrow.visible = true
+	guide_arrow.rotation = atan2(-up, rx)
+	guide_arrow.modulate.a = clampf(1.2 - dist / 60.0, 0.35, 1.0)
+
+
+func _nearest_veggie() -> Node3D:
+	## The closest uncollected veggie to the radish, or null if none remain.
+	var best: Node3D = null
+	var best_d := 1e18
+	if player == null:
+		return null
+	for v in get_tree().get_nodes_in_group("veggie"):
+		if v is Veggie and not (v as Veggie).collected:
+			var d: float = (v as Node3D).global_position.distance_to(
+				player.global_position)
+			if d < best_d:
+				best_d = d
+				best = v
+	return best
 
 
 func _after(seconds: float, callable: Callable) -> void:
@@ -697,6 +736,19 @@ func _build_hud() -> void:
 	hint_label.offset_top = 84
 	hint_label.offset_bottom = 118
 	hud.add_child(hint_label)
+
+	# Veggie guide arrow: a golden ➜ pinned near the bottom that always points
+	# at the nearest uncollected veggie — no more hunting for strays.
+	guide_arrow = _make_label("➜", 56, Color(1.0, 0.85, 0.3))
+	guide_arrow.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	guide_arrow.offset_left = -40
+	guide_arrow.offset_right = 40
+	guide_arrow.offset_top = -120
+	guide_arrow.offset_bottom = -60
+	guide_arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	guide_arrow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	guide_arrow.visible = false
+	hud.add_child(guide_arrow)
 
 
 func _update_hud() -> void:
