@@ -206,6 +206,7 @@ static func _build_ridge(world: Node3D) -> Dictionary:
 	_add_petals(world, spots, tuft_rng, 6,
 		[Color(0.95, 0.6, 0.25), Color(0.9, 0.45, 0.2), Color(0.95, 0.75, 0.35)])
 	_scatter_coins(world, spots, tuft_rng, 5)
+	_scatter_hearts(world, spots, tuft_rng, 1)
 
 	# One pinchy crab guards the middle of the ridge — a first taste of danger
 	# that is easy to hop over. It stays leashed to its patch of the island.
@@ -347,6 +348,8 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 			[Color(1.0, 0.7, 0.4), Color(0.95, 0.55, 0.3), Color(1.0, 0.85, 0.5)])
 	_place_pond(world, spots[0], Vector3(-1.5, 0.5, 1.3), tuft_rng)
 	_scatter_coins(world, spots, tuft_rng, mini(4 + level_index / 3, 7))
+	if level_index >= 3:
+		_scatter_hearts(world, spots, tuft_rng, 2 if level_index >= 6 else 1)
 
 	# Pinchy crabs guard the late islands — never on the start island, the
 	# bunny's island, or an island that already has a veggie on it (no forced
@@ -395,6 +398,19 @@ static func _scatter_coins(world: Node3D, spots: Array[Vector3],
 		coin.kind = "coin"
 		coin.position = spots[s] + Vector3(sin(ang) * r, 1.05, cos(ang) * r)
 		world.add_child(coin)
+
+
+static func _scatter_hearts(world: Node3D, spots: Array[Vector3],
+		rng: RandomNumberGenerator, count: int) -> void:
+	## Extra-life hearts tucked onto the back half of the level, where
+	## splashes and pinches hurt the most.
+	for i in count:
+		var s: int = rng.randi_range(maxi(1, spots.size() / 2), spots.size() - 1)
+		var heart := PickupScript.new()
+		heart.kind = "heart"
+		heart.position = spots[s] + Vector3(rng.randf_range(-1.5, 1.5), 1.1,
+			rng.randf_range(-1.5, 1.5))
+		world.add_child(heart)
 
 
 static func _scatter_tufts(world: Node3D, center: Vector3, width: float,

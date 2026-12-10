@@ -357,6 +357,18 @@ func on_coin(pos: Vector3) -> void:
 	_update_hud()
 
 
+func on_heart(pos: Vector3) -> void:
+	## A heart pickup: restores one life, or pays +200 points when already
+	## at full health — never a wasted grab.
+	if lives < MAX_LIVES:
+		lives += 1
+		_popup("+1 LIFE!", pos + Vector3(0, 1.6, 0), Color(1.0, 0.4, 0.5))
+	else:
+		score += 200
+		_popup("+200", pos + Vector3(0, 1.6, 0), Color(1.0, 0.4, 0.5))
+	_update_hud()
+
+
 func _popup(text: String, at: Vector3, color: Color) -> void:
 	## A floating 3D label that rises and fades — score feedback where the
 	## veggie was, so combos read at a glance without touching the HUD.

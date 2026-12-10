@@ -46,6 +46,10 @@ func _on_area_entered(area: Area3D) -> void:
 			Sfx.coin()
 			if game:
 				game.on_coin(global_position)
+		"heart":
+			Sfx.collect(3)
+			if game:
+				game.on_heart(global_position)
 	_free_pop()
 
 
@@ -65,6 +69,8 @@ func _build_model() -> Node3D:
 	match kind:
 		"coin":
 			_build_coin(root)
+		"heart":
+			_build_heart(root)
 		_:
 			_build_coin(root)
 	return root
@@ -89,3 +95,34 @@ static func _build_coin(root: Node3D) -> void:
 	dm.material_override = gold
 	dm.rotation.x = PI / 2.0  # stand the coin upright
 	root.add_child(dm)
+
+
+static func _build_heart(root: Node3D) -> void:
+	## A plump red heart made of three spheres — an extra life on the island.
+	var red := StandardMaterial3D.new()
+	red.albedo_color = Color(0.95, 0.25, 0.35)
+	red.roughness = 0.45
+	red.emission_enabled = true
+	red.emission = Color(0.8, 0.1, 0.2)
+	red.emission_energy_multiplier = 0.5
+
+	for side in [-1, 1]:
+		var lobe := SphereMesh.new()
+		lobe.radius = 0.16
+		lobe.height = 0.32
+		var lm := MeshInstance3D.new()
+		lm.mesh = lobe
+		lm.material_override = red
+		lm.position = Vector3(side * 0.11, 0.12, 0)
+		root.add_child(lm)
+
+	var tip := CylinderMesh.new()
+	tip.top_radius = 0.24
+	tip.bottom_radius = 0.0
+	tip.height = 0.3
+	var tm := MeshInstance3D.new()
+	tm.mesh = tip
+	tm.material_override = red
+	tm.rotation.x = PI  # point downward
+	tm.position = Vector3(0, -0.1, 0)
+	root.add_child(tm)
