@@ -587,7 +587,15 @@ func finish_rescue() -> void:
 			"The ocean is hungry! Even nine lives run out sometimes... The veggies still need you!",
 			["Try Again"], [_retry_level],
 			["Main Menu"], [show_menu])
-	elif _autoplay:
+		return
+	# Rescue shield: back on solid ground with a fresh bubble — the next
+	# pinch pops it harmlessly. Coming back from a splash earns a little grace.
+	shield = true
+	if player != null:
+		_popup("Rescue shield!", (player as Node3D).global_position + Vector3(0, 1.8, 0),
+			Color(0.6, 0.85, 1.0))
+	Sfx.collect(2)
+	if _autoplay:
 		print("[AUTOPLAY] rescued by crane — back on the island, lives=%d" % lives)
 
 
