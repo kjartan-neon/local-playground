@@ -33,6 +33,11 @@ func collect(combo := 1) -> void:
 	_play(_arpeggio([660.0 * mult, 880.0 * mult, 1320.0 * mult], 0.07, 0.30))
 
 
+func coin() -> void:
+	## Bright little ding for grabbing a golden coin.
+	_play(_chirp(988.0, 1319.0, 0.12, 0.20))
+
+
 func hit() -> void:
 	_play(_thud())
 

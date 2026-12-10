@@ -20,6 +20,10 @@ var lives := 3
 var veggies_collected := 0
 var veggies_total := 0
 
+# Golden coins: small score bonuses scattered on the islands. They ride the
+# active veggie combo when one is running, and every 10th coin pays a bonus.
+var coin_count := 0
+
 # Combo: veggies grabbed in quick succession multiply their points, up to ×4.
 # Getting pinched by a crab breaks the chain — danger has a cost beyond lives.
 const COMBO_WINDOW := 4.0
@@ -39,6 +43,7 @@ var _wave_t := 0.0
 
 var score_label: Label
 var veggie_label: Label
+var coin_label: Label
 var lives_label: Label
 var level_label: Label
 var hint_label: Label
@@ -272,6 +277,7 @@ func start_game() -> void:
 	score = 0
 	lives = MAX_LIVES
 	level_index = 0
+	coin_count = 0
 	_start_level()
 
 
@@ -334,6 +340,16 @@ func _on_veggie_collected(points: int, pos: Vector3) -> void:
 			veggies_collected, veggies_total, score, combo])
 	if veggies_collected >= veggies_total and state == State.PLAYING:
 		_all_veggies_saved()
+
+
+func on_coin(pos: Vector3) -> void:
+	## A golden coin: +25, or +25 × combo while a veggie combo is running —
+	## coins reward exploring the islands between rescues.
+	coin_count += 1
+	var earned := 25 * maxi(combo, 1)
+	score += earned
+	_popup("+%d" % earned, pos + Vector3(0, 1.2, 0), Color(1.0, 0.85, 0.25))
+	_update_hud()
 
 
 func _popup(text: String, at: Vector3, color: Color) -> void:
@@ -525,6 +541,7 @@ func player_hit() -> void:
 func _retry_level() -> void:
 	score = level_start_score
 	lives = MAX_LIVES
+	coin_count = 0  # keep the coin counter consistent with the rewound score
 	_start_level()
 
 
@@ -574,6 +591,9 @@ func _build_hud() -> void:
 	score_label = _make_label("Score: 0", 26, Color.WHITE)
 	row.add_child(score_label)
 
+	coin_label = _make_label("Coins: 0", 26, Color(1.0, 0.82, 0.25))
+	row.add_child(coin_label)
+
 	combo_label = _make_label("", 26, Color(1.0, 0.6, 0.2))
 	row.add_child(combo_label)
 
@@ -589,6 +609,7 @@ func _build_hud() -> void:
 func _update_hud() -> void:
 	score_label.text = "Score: %d" % score
 	veggie_label.text = "Veggies: %d/%d" % [veggies_collected, veggies_total]
+	coin_label.text = "Coins: %d" % coin_count
 	lives_label.text = "Lives: " + "●".repeat(maxi(lives, 0))
 	combo_label.text = "Combo ×%d!" % combo if combo >= 2 else ""
 	if level_index < LEVEL_NAMES.size():

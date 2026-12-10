@@ -1,0 +1,91 @@
+class_name Pickup
+extends Area3D
+## Grabby bonus things that sit on the islands: gold coins now, hearts and
+## power-ups later. Everything here is purely beneficial — it can never hurt
+## the radish, and (being an area) it never blocks movement.
+
+var kind := "coin"
+var taken := false
+var _t := randf() * TAU
+
+var model: Node3D
+
+
+func _ready() -> void:
+	add_to_group("pickup")
+	collision_layer = 0
+	collision_mask = 1  # only sees the player's sensor layer
+
+	var shape := CollisionShape3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = 0.75
+	shape.shape = sphere
+	add_child(shape)
+
+	model = _build_model()
+	add_child(model)
+	area_entered.connect(_on_area_entered)
+
+
+func _process(delta: float) -> void:
+	if taken:
+		return
+	_t += delta
+	# Gentle spin + bob so it catches the eye from a distance.
+	model.rotation.y = _t * 2.2
+	model.position.y = 0.1 + abs(sin(_t * 2.0)) * 0.18
+
+
+func _on_area_entered(area: Area3D) -> void:
+	if taken or not area.is_in_group("player"):
+		return
+	taken = true
+	var game := get_tree().get_first_node_in_group("game")
+	match kind:
+		"coin":
+			Sfx.coin()
+			if game:
+				game.on_coin(global_position)
+	_free_pop()
+
+
+func _free_pop() -> void:
+	## Happy pop: grow, float up, vanish.
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(self, "scale", Vector3(1.5, 1.5, 1.5), 0.3)
+	tw.tween_property(self, "position:y", position.y + 1.0, 0.4)
+	tw.chain().tween_interval(0.2)
+	tw.tween_callback(queue_free)
+
+
+func _build_model() -> Node3D:
+	var root := Node3D.new()
+	root.name = "PickupModel"
+	match kind:
+		"coin":
+			_build_coin(root)
+		_:
+			_build_coin(root)
+	return root
+
+
+static func _build_coin(root: Node3D) -> void:
+	## An upright golden coin with a soft glow.
+	var gold := StandardMaterial3D.new()
+	gold.albedo_color = Color(1.0, 0.82, 0.2)
+	gold.roughness = 0.35
+	gold.metallic = 0.5
+	gold.emission_enabled = true
+	gold.emission = Color(0.9, 0.65, 0.1)
+	gold.emission_energy_multiplier = 0.6
+
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.28
+	disc.bottom_radius = 0.28
+	disc.height = 0.06
+	var dm := MeshInstance3D.new()
+	dm.mesh = disc
+	dm.material_override = gold
+	dm.rotation.x = PI / 2.0  # stand the coin upright
+	root.add_child(dm)
