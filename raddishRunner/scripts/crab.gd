@@ -37,7 +37,11 @@ func _ready() -> void:
 	collision_layer = 1
 	collision_mask = 1
 	monitoring = false  # the player's sensor handles the pinch
-	post = global_position
+	# The crab lives in its island's local space: a crab parented to a drifting
+	# island keeps its patch relative to the island, so it rides along and never
+	# wanders off the edge. (For a world-parented crab the island is the world
+	# itself, so local == global and behaviour is unchanged.)
+	post = position
 	_timer = randf() * HOP_MAX
 
 	var shape := CollisionShape3D.new()
@@ -61,15 +65,15 @@ func _physics_process(delta: float) -> void:
 		_vel.x = move_toward(_vel.x, 0.0, 6.0 * delta)
 		_vel.z = move_toward(_vel.z, 0.0, 6.0 * delta)
 		position += _vel * delta
-		if global_position.y < post.y:
-			global_position.y = post.y
+		if position.y < post.y:
+			position.y = post.y
 			if _vel.y < 0.0:
 				_vel.y = 0.0
 		model.rotation.z = sin(Time.get_ticks_msec() * 0.004) * 0.15
 		return
 	model.rotation.z = 0.0
 
-	var grounded := _vel.y <= 0.001 and global_position.y <= post.y + 0.05
+	var grounded := _vel.y <= 0.001 and position.y <= post.y + 0.05
 
 	# Shy crab: if the radish hops close by, the crab stops hopping around
 	# and sidles away from it — pinches become avoidable instead of surprise.
@@ -97,7 +101,7 @@ func _physics_process(delta: float) -> void:
 		var ang := randf() * TAU
 		var r := randf_range(0.5, LEASH)
 		var to := Vector3(post.x + sin(ang) * r, 0,
-			post.z + cos(ang) * r) - global_position
+			post.z + cos(ang) * r) - position
 		to.y = 0
 		if to.length() > 0.05:
 			_target_yaw = atan2(to.x, to.z)
@@ -111,16 +115,16 @@ func _physics_process(delta: float) -> void:
 
 	position += _vel * delta
 
-	# Never sink below its patch, never wander off the island.
-	if global_position.y < post.y:
-		global_position.y = post.y
+	# Never sink below its patch, never wander off the island (local space).
+	if position.y < post.y:
+		position.y = post.y
 		if _vel.y < 0.0:
 			_vel.y = 0.0
-	var off := Vector2(global_position.x - post.x, global_position.z - post.z)
+	var off := Vector2(position.x - post.x, position.z - post.z)
 	if off.length() > LEASH + 0.4:
 		var pull := off.normalized() * (LEASH + 0.4)
-		global_position.x = post.x + pull.x
-		global_position.z = post.z + pull.y
+		position.x = post.x + pull.x
+		position.z = post.z + pull.y
 		_vel.x = 0.0
 		_vel.z = 0.0
 

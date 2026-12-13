@@ -668,7 +668,7 @@ func _nearest_rescue_info(from: Vector3) -> Dictionary:
 	## *side* of the platform (so the crane never passes through it), and the
 	## jib reach from that side spot to the platform centre. Falls back to the
 	## home island if anything goes wrong.
-	var best: StaticBody3D = null
+	var best: Node3D = null  # a still island (StaticBody3D) or a drifting one
 	var best_d := 1e18
 	for p in get_tree().get_nodes_in_group("platform"):
 		var d := Vector2(p.global_position.x - from.x,

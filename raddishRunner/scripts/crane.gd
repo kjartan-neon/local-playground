@@ -176,7 +176,11 @@ func rescue(player: CharacterBody3D, info: Dictionary) -> void:
 		if p:
 			p.remove_child(player)
 		get_parent().add_child(player)
-		player.global_position = _hook.global_position
+		# Drop onto the island's CURRENT top, a little above it so the radish
+		# settles gently. A drifting island may have swayed since the rescue
+		# began, so re-check now rather than trusting the splash-time point —
+		# this guarantees a landing on solid ground, never back in the sea.
+		player.global_position = _current_island_top() + Vector3(0, 1.2, 0)
 		player.velocity = Vector3.ZERO
 		player.grabbed = false
 		player.rescued = false
@@ -190,6 +194,26 @@ func rescue(player: CharacterBody3D, info: Dictionary) -> void:
 	tw.chain().tween_method(_swing, 0.0, PI / 2.0, 0.4)
 	tw.chain().tween_property(self, "position:y", position.y - 4.0, 0.6)
 	tw.chain().tween_callback(queue_free)
+
+
+func _current_island_top() -> Vector3:
+	## The top of whichever island is nearest right now. Islands drift (levels
+	## 3+), so the spot beside the platform chosen when the rescue started may
+	## no longer be beside it — re-find the nearest island at drop time so the
+	## radish always lands on solid ground.
+	var best: Node3D = null
+	var best_d := 1e18
+	for p in get_tree().get_nodes_in_group("platform"):
+		var d := Vector2(p.global_position.x - _stand.x,
+			p.global_position.z - _stand.z).length_squared()
+		if d < best_d:
+			best_d = d
+			best = p
+	if best == null:
+		return _home
+	var size: Vector3 = best.get_meta("size", Vector3(5.0, 1.0, 5.0))
+	return best.get_meta("respawn_point",
+		best.global_position + Vector3(0, size.y / 2.0, 0))
 
 
 func _carry(t: float) -> void:

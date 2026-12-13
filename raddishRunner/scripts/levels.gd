@@ -7,6 +7,7 @@ extends RefCounted
 const CrabScript := preload("res://scripts/crab.gd")
 const NatureScript := preload("res://scripts/nature.gd")
 const PickupScript := preload("res://scripts/pickup.gd")
+const PlatformMoverScript := preload("res://scripts/platform_mover.gd")
 
 const PALETTES: Array[Color] = [
 	Color(0.45, 0.78, 0.32),  # 1: meadow green
@@ -31,8 +32,22 @@ static func build(level_index: int, world: Node3D, game: Node) -> Dictionary:
 			return _build_procedural(level_index, world)
 
 
-static func make_platform(pos: Vector3, size: Vector3, top_color: Color) -> StaticBody3D:
-	var body := StaticBody3D.new()
+static func make_platform(pos: Vector3, size: Vector3, top_color: Color,
+		motion: Dictionary = {}) -> PhysicsBody3D:
+	## Builds one floating island. Pass a `motion` dictionary with an `amp`
+	## vector (plus optional `speed`/`phase`) to make the island drift; leave it
+	## empty for a still island. Drifting islands are AnimatableBody3D platforms
+	## (see PlatformMover) so riders are carried along; still islands are the
+	## classic StaticBody3D.
+	var amp: Vector3 = motion.get("amp", Vector3.ZERO)
+	var moving: bool = amp.length_squared() > 0.0001
+	var body: PhysicsBody3D
+	var mover = null  # set only for a drifting island
+	if moving:
+		mover = PlatformMoverScript.new()
+		body = mover
+	else:
+		body = StaticBody3D.new()
 	# Tagged so the game can find the nearest island when the radish splashes.
 	body.add_to_group("platform")
 	# Top-center of the collision box — where a rescued radish gets dropped.
@@ -70,7 +85,28 @@ static func make_platform(pos: Vector3, size: Vector3, top_color: Color) -> Stat
 	body.add_child(shape)
 
 	body.position = pos
+	if mover != null:
+		mover.configure(pos, size, amp,
+			float(motion.get("speed", 1.0)), float(motion.get("phase", 0.0)))
 	return body
+
+
+# ---------------------------------------------------------------- island drift
+
+static func _motion_for(i: int, count: int, level_index: int,
+		rng: RandomNumberGenerator) -> Dictionary:
+	## Decides how island `i` drifts. The launch island (0) and the bunny's
+	## island (count-1) stay put — a steady place to start and a steady goal to
+	## reach. Every middle island in levels 3+ drifts gently side to side, with
+	## a random phase and speed so no two islands sway in lockstep.
+	if i == 0 or i == count - 1:
+		return {}
+	var amp := rng.randf_range(0.9, 1.2)
+	return {
+		"amp": Vector3(amp, 0.0, 0.0),
+		"speed": rng.randf_range(0.7, 1.1),
+		"phase": rng.randf() * TAU,
+	}
 
 
 # ---------------------------------------------------------------- Level 1
@@ -281,22 +317,28 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 		spots.append(pos)
 
 	var widths: Array[float] = []
+	var islands: Array[Node3D] = []
 	for i in platform_count:
 		var w := 6.5 if i == 0 else clampf(rng.randf_range(5.2, 6.2) - level_index * 0.10, 4.4, 6.2)
 		if i == platform_count - 1:
 			w += 1.5  # the bunny's island is extra roomy — a forgiving goal.
 		widths.append(w)
-		world.add_child(make_platform(spots[i], Vector3(w, 1.0, w), grass))
+		# Middle islands drift (levels 3+); start and bunny islands stay put.
+		var motion := _motion_for(i, platform_count, level_index, rng)
+		var island := make_platform(spots[i], Vector3(w, 1.0, w), grass, motion)
+		world.add_child(island)
+		islands.append(island)
 
 	# Veggies spread evenly along the path — the final island is saved for
-	# the bunny. No tricky side jumps: the zig-zag climb is the challenge.
+	# the bunny. Each veggie rides its island, so a drifting island carries its
+	# veggies along too. No tricky side jumps: the zig-zag climb is the challenge.
 	var kinds := ["carrot", "tomato", "corn", "eggplant"]
 	var count := 0
 	for i in range(1, mini(veg_count + 1, platform_count - 1)):
 		var veg := Veggie.new()
 		veg.kind = kinds[count % kinds.size()]
-		veg.position = spots[i] + Vector3(rng.randf_range(-0.6, 0.6), 1.2, rng.randf_range(-0.6, 0.6))
-		world.add_child(veg)
+		veg.position = Vector3(rng.randf_range(-0.6, 0.6), 1.2, rng.randf_range(-0.6, 0.6))
+		islands[i].add_child(veg)
 		count += 1
 
 	# Decorations every third island — sandy islands grow palms, mossy and
@@ -308,9 +350,11 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 		tree_kind = "pine"
 	elif level_index == 3:
 		tree_kind = "cactus"
+	# Decorations are parented to their island (local offsets) so a drifting
+	# island carries its trees, flowers and rocks along with it.
 	for i in platform_count:
 		if i % 3 == 0:
-			_decorate(world, spots[i] + Vector3(1.4, 0.5, -1.0), tree_kind)
+			_decorate(islands[i], Vector3(1.4, 0.5, -1.0), tree_kind)
 
 	# Wildflower colors follow each level's theme; empty means the cheerful
 	# defaults.
@@ -328,48 +372,49 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 	var tuft_rng := RandomNumberGenerator.new()
 	tuft_rng.seed = 777003 + level_index
 	for i in platform_count:
-		_scatter_tufts(world, spots[i], widths[i], tuft_rng, 8)
-		_scatter_flowers(world, spots[i], widths[i], tuft_rng, flower_colors)
-		_scatter_rocks(world, spots[i], widths[i], tuft_rng, 3)
+		_scatter_tufts(islands[i], Vector3.ZERO, widths[i], tuft_rng, 8)
+		_scatter_flowers(islands[i], Vector3.ZERO, widths[i], tuft_rng, flower_colors)
+		_scatter_rocks(islands[i], Vector3.ZERO, widths[i], tuft_rng, 3)
 		# Toadstools love damp moss; they stay away from sand and clouds.
 		if level_index not in [2, 5, 9]:
-			_scatter_mushrooms(world, spots[i], widths[i], tuft_rng, 4 if level_index == 4 else 2)
+			_scatter_mushrooms(islands[i], Vector3.ZERO, widths[i], tuft_rng, 4 if level_index == 4 else 2)
 		if level_index in [2, 3, 5]:
-			_scatter_shores(world, spots[i], widths[i], tuft_rng, 3)
+			_scatter_shores(islands[i], Vector3.ZERO, widths[i], tuft_rng, 3)
 		if level_index in [6, 9]:
-			_ring_clouds(world, spots[i], widths[i], tuft_rng, 5)
+			_ring_clouds(islands[i], Vector3.ZERO, widths[i], tuft_rng, 5)
 		if level_index in [0, 4, 7, 8] and i % 2 == 0:
-			_hang_vines(world, spots[i], widths[i], tuft_rng, 2)
+			_hang_vines(islands[i], Vector3.ZERO, widths[i], tuft_rng, 2)
 		if i % 2 == 1:
-			_add_float_rocks(world, spots[i], tuft_rng, 2)
+			_add_float_rocks(islands[i], Vector3.ZERO, tuft_rng, 2)
 		if i % 2 == 1 and i < platform_count - 1:
-			_place_bushes(world, spots[i], widths[i], tuft_rng, 1)
+			_place_bushes(islands[i], Vector3.ZERO, widths[i], tuft_rng, 1)
 	# Day butterflies skip the dim levels — fireflies own the night instead.
+	# Butterflies and fireflies ride their island; birds soar over the whole level.
 	if level_index not in [5, 7]:
-		_add_butterflies(world, spots, tuft_rng, mini(2 + level_index / 4, 3))
+		_add_butterflies(world, spots, tuft_rng, mini(2 + level_index / 4, 3), islands)
 	_add_birds(world, spots, tuft_rng, 2)
 	if level_index in [5, 7]:
-		_add_fireflies(world, spots, tuft_rng, 5)
+		_add_fireflies(world, spots, tuft_rng, 5, islands)
 	if level_index == 5:
 		_add_petals(world, spots, tuft_rng, 8,
-			[Color(1.0, 0.7, 0.4), Color(0.95, 0.55, 0.3), Color(1.0, 0.85, 0.5)])
-	_place_pond(world, spots[0], Vector3(-1.5, 0.5, 1.3), tuft_rng)
-	_scatter_coins(world, spots, tuft_rng, mini(4 + level_index / 3, 7))
+			[Color(1.0, 0.7, 0.4), Color(0.95, 0.55, 0.3), Color(1.0, 0.85, 0.5)], islands)
+	_place_pond(islands[0], Vector3.ZERO, Vector3(-1.5, 0.5, 1.3), tuft_rng)
+	_scatter_coins(world, spots, tuft_rng, mini(4 + level_index / 3, 7), islands)
 	if level_index >= 3:
-		_scatter_hearts(world, spots, tuft_rng, 2 if level_index >= 6 else 1)
+		_scatter_hearts(world, spots, tuft_rng, 2 if level_index >= 6 else 1, islands)
 	if level_index >= 2:
-		_scatter_shields(world, spots, tuft_rng, 1)
-	_scatter_bounce(world, [spots[0]], tuft_rng, 1)
+		_scatter_shields(world, spots, tuft_rng, 1, islands)
+	_scatter_bounce(world, [spots[0]], tuft_rng, 1, [islands[0]])
 	if level_index >= 4:
-		_scatter_bounce(world, spots, tuft_rng, 1)  # one extra mid-path shroom
+		_scatter_bounce(world, spots, tuft_rng, 1, islands)  # one extra mid-path shroom
 	if level_index >= 3:
-		_scatter_magnets(world, spots, tuft_rng, 1)
+		_scatter_magnets(world, spots, tuft_rng, 1, islands)
 	if level_index >= 1:
-		_scatter_speeds(world, spots, tuft_rng, 1)
+		_scatter_speeds(world, spots, tuft_rng, 1, islands)
 	if level_index >= 5:
-		_scatter_clocks(world, spots, tuft_rng, 1)
+		_scatter_clocks(world, spots, tuft_rng, 1, islands)
 	if level_index >= 2:
-		_scatter_clovers(world, spots, tuft_rng, 1)
+		_scatter_clovers(world, spots, tuft_rng, 1, islands)
 
 	# Pinchy crabs guard the late islands — never on the start island, the
 	# bunny's island, or an island that already has a veggie on it (no forced
@@ -386,13 +431,14 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 	for k in mini(crab_count, crab_islands.size()):
 		var i: int = crab_islands[k]
 		# Keep the crab's whole patch on the island: placement radius plus
-		# leash must fit inside the platform half-width.
+		# leash must fit inside the platform half-width. The crab is parented to
+		# its island (local offset) so it rides along when the island drifts.
 		var lim := maxf(0.3, widths[i] / 2.0 - CrabScript.LEASH - 0.5)
 		var ang := rng.randf() * TAU
 		var r := rng.randf_range(0.2, lim)
 		var crab := CrabScript.new()
-		crab.position = spots[i] + Vector3(sin(ang) * r, 0.5, cos(ang) * r)
-		world.add_child(crab)
+		crab.position = Vector3(sin(ang) * r, 0.5, cos(ang) * r)
+		islands[i].add_child(crab)
 
 	# The goal bunny waits on the final island.
 	var rabbit := Rabbit.new()
@@ -406,8 +452,24 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 
 # ---------------------------------------------------------------- decorations
 
+static func _attach_to_island(hosts: Array, world: Node3D, spots: Array,
+		s: int, node: Node3D, offset: Vector3) -> void:
+	## Parent `node` to island `hosts[s]` with a local offset when hosts are
+	## provided (so it rides along when that island drifts); otherwise parent it
+	## to the world at the absolute spot — the levels 1-2 path, where islands
+	## never drift. The local position is set before add_child so anything that
+	## anchors to its start position (DecoAnim, Crab) picks up the right spot.
+	if hosts.size() > s and hosts[s] is Node3D:
+		node.position = offset
+		(hosts[s] as Node3D).add_child(node)
+	else:
+		var p: Vector3 = spots[s]
+		node.position = p + offset
+		world.add_child(node)
+
+
 static func _scatter_coins(world: Node3D, spots: Array[Vector3],
-		rng: RandomNumberGenerator, count: int) -> void:
+		rng: RandomNumberGenerator, count: int, hosts: Array = []) -> void:
 	## A little trail of golden coins scattered across random islands —
 	## a bonus for exploring, never required to finish a level.
 	for i in count:
@@ -416,96 +478,89 @@ static func _scatter_coins(world: Node3D, spots: Array[Vector3],
 		var r := rng.randf_range(0.5, 1.8)
 		var coin := PickupScript.new()
 		coin.kind = "coin"
-		coin.position = spots[s] + Vector3(sin(ang) * r, 1.05, cos(ang) * r)
-		world.add_child(coin)
+		_attach_to_island(hosts, world, spots, s, coin,
+			Vector3(sin(ang) * r, 1.05, cos(ang) * r))
 
 
 static func _scatter_hearts(world: Node3D, spots: Array[Vector3],
-		rng: RandomNumberGenerator, count: int) -> void:
+		rng: RandomNumberGenerator, count: int, hosts: Array = []) -> void:
 	## Extra-life hearts tucked onto the back half of the level, where
 	## splashes and pinches hurt the most.
 	for i in count:
 		var s: int = rng.randi_range(maxi(1, spots.size() / 2), spots.size() - 1)
 		var heart := PickupScript.new()
 		heart.kind = "heart"
-		heart.position = spots[s] + Vector3(rng.randf_range(-1.5, 1.5), 1.1,
-			rng.randf_range(-1.5, 1.5))
-		world.add_child(heart)
+		_attach_to_island(hosts, world, spots, s, heart,
+			Vector3(rng.randf_range(-1.5, 1.5), 1.1, rng.randf_range(-1.5, 1.5)))
 
 
 static func _scatter_clovers(world: Node3D, spots: Array[Vector3],
-		rng: RandomNumberGenerator, count: int) -> void:
+		rng: RandomNumberGenerator, count: int, hosts: Array = []) -> void:
 	## Lucky clovers tucked along the way — a surprise gift is never a letdown.
 	for i in count:
 		var s: int = rng.randi_range(0, spots.size() - 1)
 		var p := PickupScript.new()
 		p.kind = "clover"
-		p.position = spots[s] + Vector3(rng.randf_range(-1.4, 1.4), 1.0,
-			rng.randf_range(-1.4, 1.4))
-		world.add_child(p)
+		_attach_to_island(hosts, world, spots, s, p,
+			Vector3(rng.randf_range(-1.4, 1.4), 1.0, rng.randf_range(-1.4, 1.4)))
 
 
 static func _scatter_clocks(world: Node3D, spots: Array[Vector3],
-		rng: RandomNumberGenerator, count: int) -> void:
+		rng: RandomNumberGenerator, count: int, hosts: Array = []) -> void:
 	## Golden pocket watches on the middle islands — keep the combo alive
 	## while crossing between veggie clusters.
 	for i in count:
 		var s: int = rng.randi_range(maxi(1, spots.size() / 3), maxi(1, spots.size() - 2))
 		var p := PickupScript.new()
 		p.kind = "clock"
-		p.position = spots[s] + Vector3(rng.randf_range(-1.2, 1.2), 1.15,
-			rng.randf_range(-1.2, 1.2))
-		world.add_child(p)
+		_attach_to_island(hosts, world, spots, s, p,
+			Vector3(rng.randf_range(-1.2, 1.2), 1.15, rng.randf_range(-1.2, 1.2)))
 
 
 static func _scatter_speeds(world: Node3D, spots: Array[Vector3],
-		rng: RandomNumberGenerator, count: int) -> void:
+		rng: RandomNumberGenerator, count: int, hosts: Array = []) -> void:
 	## Winged sneakers on the wide-open islands — zoom across the big gaps.
 	for i in count:
 		var s: int = rng.randi_range(0, maxi(1, spots.size() - 2))
 		var p := PickupScript.new()
 		p.kind = "speed"
-		p.position = spots[s] + Vector3(rng.randf_range(-1.2, 1.2), 1.15,
-			rng.randf_range(-1.2, 1.2))
-		world.add_child(p)
+		_attach_to_island(hosts, world, spots, s, p,
+			Vector3(rng.randf_range(-1.2, 1.2), 1.15, rng.randf_range(-1.2, 1.2)))
 
 
 static func _scatter_shields(world: Node3D, spots: Array[Vector3],
-		rng: RandomNumberGenerator, count: int) -> void:
+		rng: RandomNumberGenerator, count: int, hosts: Array = []) -> void:
 	## Shield bubbles on the crab islands — a bubble before the pinch makes
 	## the crabs fair game to hop near.
 	for i in count:
 		var s: int = rng.randi_range(maxi(1, spots.size() / 2), spots.size() - 1)
 		var p := PickupScript.new()
 		p.kind = "shield"
-		p.position = spots[s] + Vector3(rng.randf_range(-1.2, 1.2), 1.15,
-			rng.randf_range(-1.2, 1.2))
-		world.add_child(p)
+		_attach_to_island(hosts, world, spots, s, p,
+			Vector3(rng.randf_range(-1.2, 1.2), 1.15, rng.randf_range(-1.2, 1.2)))
 
 
 static func _scatter_bounce(world: Node3D, spots: Array[Vector3],
-		rng: RandomNumberGenerator, count: int) -> void:
+		rng: RandomNumberGenerator, count: int, hosts: Array = []) -> void:
 	## Springy toadstools standing on island ground — boing up for a fun
 	## shortcut or a higher reach. Placed away from island rims.
 	for i in count:
 		var s: int = rng.randi_range(0, spots.size() - 1)
 		var shroom := PickupScript.new()
 		shroom.kind = "bounce"
-		shroom.position = spots[s] + Vector3(rng.randf_range(-1.2, 1.2), 0.5,
-			rng.randf_range(-1.2, 1.2))
-		world.add_child(shroom)
+		_attach_to_island(hosts, world, spots, s, shroom,
+			Vector3(rng.randf_range(-1.2, 1.2), 0.5, rng.randf_range(-1.2, 1.2)))
 
 
 static func _scatter_magnets(world: Node3D, spots: Array[Vector3],
-		rng: RandomNumberGenerator, count: int) -> void:
+		rng: RandomNumberGenerator, count: int, hosts: Array = []) -> void:
 	## Veggie magnets on the busier middle islands — a grab-and-glide assist.
 	for i in count:
 		var s: int = rng.randi_range(maxi(1, spots.size() / 3), maxi(1, spots.size() - 2))
 		var p := PickupScript.new()
 		p.kind = "magnet"
-		p.position = spots[s] + Vector3(rng.randf_range(-1.2, 1.2), 1.15,
-			rng.randf_range(-1.2, 1.2))
-		world.add_child(p)
+		_attach_to_island(hosts, world, spots, s, p,
+			Vector3(rng.randf_range(-1.2, 1.2), 1.15, rng.randf_range(-1.2, 1.2)))
 
 
 static func _scatter_tufts(world: Node3D, center: Vector3, width: float,
@@ -572,14 +627,14 @@ static func _place_bushes(world: Node3D, center: Vector3, width: float,
 
 
 static func _add_butterflies(world: Node3D, spots: Array[Vector3],
-		rng: RandomNumberGenerator, count: int) -> void:
-	## Butterflies flutter above random islands along the path.
+		rng: RandomNumberGenerator, count: int, hosts: Array = []) -> void:
+	## Butterflies flutter above random islands along the path — parented to
+	## their island so they ride along when it drifts.
 	for i in count:
 		var s: int = rng.randi_range(0, spots.size() - 1)
 		var b := NatureScript.butterfly(rng)
-		b.position = spots[s] + Vector3(0, 1.7, 0)
 		b.radius = rng.randf_range(0.9, 1.3)
-		world.add_child(b)
+		_attach_to_island(hosts, world, spots, s, b, Vector3(0, 1.7, 0))
 
 
 static func _scatter_shores(world: Node3D, center: Vector3, width: float,
@@ -606,14 +661,15 @@ static func _ring_clouds(world: Node3D, center: Vector3, width: float,
 
 
 static func _add_fireflies(world: Node3D, spots: Array[Vector3],
-		rng: RandomNumberGenerator, count: int) -> void:
-	## Fireflies drift above random islands on the dim levels.
+		rng: RandomNumberGenerator, count: int, hosts: Array = []) -> void:
+	## Fireflies drift above random islands on the dim levels — parented to
+	## their island so they ride along when it drifts.
 	for i in count:
 		var s: int = rng.randi_range(0, spots.size() - 1)
 		var f := NatureScript.firefly(rng)
-		f.position = spots[s] + Vector3(rng.randf_range(-1.5, 1.5), 1.3, rng.randf_range(-1.5, 1.5))
 		f.radius = rng.randf_range(0.7, 1.4)
-		world.add_child(f)
+		_attach_to_island(hosts, world, spots, s, f,
+			Vector3(rng.randf_range(-1.5, 1.5), 1.3, rng.randf_range(-1.5, 1.5)))
 
 
 static func _place_pond(world: Node3D, center: Vector3, offset: Vector3,
@@ -662,14 +718,16 @@ static func _add_birds(world: Node3D, spots: Array[Vector3],
 
 
 static func _add_petals(world: Node3D, spots: Array[Vector3],
-		rng: RandomNumberGenerator, count: int, colors: Array[Color]) -> void:
+		rng: RandomNumberGenerator, count: int, colors: Array[Color],
+		hosts: Array = []) -> void:
 	## Petals or leaves drifting down around the islands — a gentle ambient
-	## flurry that makes the air feel alive.
+	## flurry that makes the air feel alive. Parented to their island so the
+	## flurry drifts along with it.
 	for i in count:
 		var s: int = rng.randi_range(0, spots.size() - 1)
 		var p := NatureScript.petal(rng, colors[rng.randi_range(0, colors.size() - 1)])
-		p.position = spots[s] + Vector3(rng.randf_range(-2.5, 2.5), 2.6, rng.randf_range(-2.5, 2.5))
-		world.add_child(p)
+		_attach_to_island(hosts, world, spots, s, p,
+			Vector3(rng.randf_range(-2.5, 2.5), 2.6, rng.randf_range(-2.5, 2.5)))
 
 
 static func _decorate(world: Node3D, at: Vector3, kind := "") -> void:
