@@ -97,30 +97,30 @@ static func _motion_for(i: int, count: int, level_index: int,
 		rng: RandomNumberGenerator) -> Dictionary:
 	## Decides how island `i` drifts. The launch island (0) and the bunny's
 	## island (count-1) stay put — a steady place to start and a steady goal to
-	## reach. Each level has its own motion character (side-to-side, up-and-down
-	## or a mixed wander) that grows livelier as the levels go on, and the
-	## islands drift in a travelling wave so neighbours move in similar
-	## directions — prettier, and fairer because the gap between two islands
-	## never yawns open to its maximum.
+	## reach. Every other island now travels a generous distance in BOTH
+	## left/right and up/down, so the whole archipelago feels alive and spread
+	## out. The level still picks a character (which axis leads), the drift runs
+	## as a travelling wave so neighbours move together, and hops stay fair.
 	if i == 0 or i == count - 1:
 		return {}
 	var ramp := clampf(float(level_index - 2) / 7.0, 0.0, 1.0)
-	var liveliness := 0.75 + ramp * 0.35  # gentle at level 3, livelier by level 10
-	var style := (level_index - 2) % 3    # 0 side-to-side, 1 up-and-down, 2 mixed
+	var liveliness := 0.85 + ramp * 0.25  # gentle at level 3, livelier by level 10
+	var style := (level_index - 2) % 3    # 0 side-to-side leads, 1 up-down leads, 2 mixed
 	var amp_x := 0.0
 	var amp_y := 0.0
 	var speed := 0.8
 	match style:
-		0:  # side to side — time your hop as the island slides past
-			amp_x = rng.randf_range(0.9, 1.3) * liveliness
+		0:  # slides side to side, with a gentle bob up and down
+			amp_x = rng.randf_range(1.2, 1.6) * liveliness
+			amp_y = rng.randf_range(0.5, 0.8) * liveliness
 			speed = rng.randf_range(0.6, 1.0) * liveliness
-		1:  # up and down — a gentle floating elevator
-			amp_y = rng.randf_range(0.5, 0.75) * liveliness
-			amp_x = rng.randf_range(0.0, 0.35) * liveliness
+		1:  # floats up and down, with a gentle slide left and right
+			amp_y = rng.randf_range(1.0, 1.35) * liveliness
+			amp_x = rng.randf_range(0.5, 0.8) * liveliness
 			speed = rng.randf_range(0.5, 0.8) * liveliness
-		2:  # mixed wander — the island drifts in a lazy looping path
-			amp_x = rng.randf_range(0.7, 1.1) * liveliness
-			amp_y = rng.randf_range(0.4, 0.65) * liveliness
+		2:  # wanders in a loop — left/right and up/down equally
+			amp_x = rng.randf_range(1.0, 1.4) * liveliness
+			amp_y = rng.randf_range(0.7, 1.0) * liveliness
 			speed = rng.randf_range(0.55, 0.9) * liveliness
 	# Travelling wave down the archipelago, with a little jitter so it never
 	# looks mechanical.

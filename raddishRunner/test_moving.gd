@@ -27,34 +27,46 @@ func _ready() -> void:
 			errors += 1
 		world.free()
 
-	# Verify motion really happens, per axis, on a horizontal and a vertical level.
-	# Level 3 (index 2) sways side-to-side; level 4 (index 3) bobs up and down.
-	for pair in [[2, "x"], [3, "y"]]:
+	# Verify motion really happens in BOTH left/right (x) and up/down (y) for the
+	# moving levels — every drifting island now travels in both axes. Measured
+	# over 240 ticks (4 s) so a full oscillation cycle is captured.
+	for level in [2, 3, 6]:
 		var world := Node3D.new()
 		add_child(world)
-		Levels.build(pair[0], world, null)
+		Levels.build(level, world, null)
 		var mover: Node3D = null
 		for child in world.get_children():
 			if child.is_in_group("platform") and child is AnimatableBody3D:
 				mover = child
 				break
 		if mover == null:
-			print("  FAIL: no moving platform in level %d" % (pair[0] + 1))
+			print("  FAIL: no moving platform in level %d" % (level + 1))
 			errors += 1
 			world.free()
 			continue
-		var start: Vector3 = mover.global_position
-		for i in 90:
+		# Track peak-to-peak travel per axis (robust: displacement can be ~0 if the
+		# window happens to span whole oscillation periods).
+		var p0: Vector3 = mover.global_position
+		var min_x := p0.x
+		var max_x := p0.x
+		var min_y := p0.y
+		var max_y := p0.y
+		for i in 240:
 			await get_tree().physics_frame
-		var end: Vector3 = mover.global_position
-		var dx := absf(end.x - start.x)
-		var dy := absf(end.y - start.y)
-		var axis := String(pair[1])
-		var amt := dx if axis == "x" else dy
-		print("level %d drift over 90 ticks: dx=%.3f dy=%.3f (expect %s motion)" % [
-			pair[0] + 1, dx, dy, axis])
-		if amt < 0.05:
-			print("  FAIL: level %d did not drift in %s" % [pair[0] + 1, axis])
+			var p: Vector3 = mover.global_position
+			min_x = minf(min_x, p.x)
+			max_x = maxf(max_x, p.x)
+			min_y = minf(min_y, p.y)
+			max_y = maxf(max_y, p.y)
+		var dx := max_x - min_x
+		var dy := max_y - min_y
+		print("level %d travel over 240 ticks: x span=%.3f y span=%.3f" % [
+			level + 1, dx, dy])
+		if dx < 0.05:
+			print("  FAIL: level %d did not drift left/right" % (level + 1))
+			errors += 1
+		if dy < 0.05:
+			print("  FAIL: level %d did not drift up/down" % (level + 1))
 			errors += 1
 		world.free()
 
