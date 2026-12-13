@@ -97,32 +97,38 @@ static func _motion_for(i: int, count: int, level_index: int,
 		rng: RandomNumberGenerator) -> Dictionary:
 	## Decides how island `i` drifts. The launch island (0) and the bunny's
 	## island (count-1) stay put — a steady place to start and a steady goal to
-	## reach. Each middle island drifts on a sine wave, and the level picks a
-	## motion character — side-to-side, up-and-down, or a mixed wander — so every
-	## level feels different. Each island gets its own phase and a little speed
-	## jitter, so no two islands sway in lockstep.
+	## reach. Each level has its own motion character (side-to-side, up-and-down
+	## or a mixed wander) that grows livelier as the levels go on, and the
+	## islands drift in a travelling wave so neighbours move in similar
+	## directions — prettier, and fairer because the gap between two islands
+	## never yawns open to its maximum.
 	if i == 0 or i == count - 1:
 		return {}
-	var style := (level_index - 2) % 3  # 0 side-to-side, 1 up-and-down, 2 mixed
+	var ramp := clampf(float(level_index - 2) / 7.0, 0.0, 1.0)
+	var liveliness := 0.75 + ramp * 0.35  # gentle at level 3, livelier by level 10
+	var style := (level_index - 2) % 3    # 0 side-to-side, 1 up-and-down, 2 mixed
 	var amp_x := 0.0
 	var amp_y := 0.0
 	var speed := 0.8
 	match style:
 		0:  # side to side — time your hop as the island slides past
-			amp_x = rng.randf_range(0.9, 1.3)
-			speed = rng.randf_range(0.6, 1.0)
+			amp_x = rng.randf_range(0.9, 1.3) * liveliness
+			speed = rng.randf_range(0.6, 1.0) * liveliness
 		1:  # up and down — a gentle floating elevator
-			amp_y = rng.randf_range(0.5, 0.75)
-			amp_x = rng.randf_range(0.0, 0.35)
-			speed = rng.randf_range(0.5, 0.8)
+			amp_y = rng.randf_range(0.5, 0.75) * liveliness
+			amp_x = rng.randf_range(0.0, 0.35) * liveliness
+			speed = rng.randf_range(0.5, 0.8) * liveliness
 		2:  # mixed wander — the island drifts in a lazy looping path
-			amp_x = rng.randf_range(0.7, 1.1)
-			amp_y = rng.randf_range(0.4, 0.65)
-			speed = rng.randf_range(0.55, 0.9)
+			amp_x = rng.randf_range(0.7, 1.1) * liveliness
+			amp_y = rng.randf_range(0.4, 0.65) * liveliness
+			speed = rng.randf_range(0.55, 0.9) * liveliness
+	# Travelling wave down the archipelago, with a little jitter so it never
+	# looks mechanical.
+	var phase := i * 0.65 + rng.randf_range(-0.35, 0.35)
 	return {
 		"amp": Vector3(amp_x, amp_y, 0.0),
 		"speed": speed,
-		"phase": rng.randf() * TAU,
+		"phase": phase,
 	}
 
 
