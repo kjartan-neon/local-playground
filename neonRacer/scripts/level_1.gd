@@ -14,8 +14,9 @@ const OUTLINE_THICK := 0.06
 
 var camera: Camera3D
 var car: Node3D
+var player_mirror: Node3D
 var car_t := 0.0
-var ai_cars: Array = []  # each entry: {node, t, speed, lateral}
+var ai_cars: Array = []  # each entry: {node, mirror, t, speed, lateral, dir}
 
 var _box_mesh: BoxMesh
 var _cyl_mesh: CylinderMesh
@@ -33,6 +34,7 @@ func _ready() -> void:
 	_build_track()
 	_build_neon_edges()
 	_build_center_line()
+	_build_lane_dashes()
 	_build_fences()
 	_build_overhead_lights()
 	_build_sky()
@@ -144,7 +146,8 @@ func _build_ground() -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = pm
 	mi.material_override = mat
-	mi.position = Vector3(0.0, -0.2, 0.0)
+	# Far below so mirror-car reflections stay visible through the track
+	mi.position = Vector3(0.0, -40.0, 0.0)
 	add_child(mi)
 
 
@@ -177,14 +180,31 @@ func _build_track() -> void:
 	arrays[Mesh.ARRAY_INDEX] = idx
 	st.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.02, 0.02, 0.05)
+	mat.albedo_color = Color(0.02, 0.02, 0.05, 0.75)
 	mat.metallic = 0.85
 	mat.roughness = 0.12
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# Slightly transparent so the mirror cars below read as reflections
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	st.surface_set_material(0, mat)
 	var mi := MeshInstance3D.new()
 	mi.mesh = st
 	add_child(mi)
+
+
+func _build_lane_dashes() -> void:
+	# Dashed white dividers between the lanes going the same direction
+	var mat := _neon_mat(Color(1.0, 1.0, 1.0), 1.5)
+	for off in [6.0, -6.0]:
+		for i in range(0, SEGMENTS, 4):
+			var t := float(i) / SEGMENTS * TAU
+			var c: Vector3 = _track_point(t) + _side_vector(t) * off + Vector3(0.0, 0.03, 0.0)
+			var d := _track_tangent(t) * 1.2
+			var w := _side_vector(t) * 0.15
+			_make_quad_mesh(PackedVector3Array([
+				c - d + w, c + d + w, c + d - w,
+				c - d + w, c + d - w, c - d - w,
+			]), mat)
 
 
 func _build_neon_edges() -> void:
@@ -378,13 +398,15 @@ func _build_sky() -> void:
 
 func _build_car() -> void:
 	# Player car: purple/blue neon silhouette, red tail lights, cyan hover glow
-	car = _make_car(
-		_neon_mat(Color(0.6, 0.1, 1.0), 2.5),  # vertical edges: purple
-		_neon_mat(Color(0.1, 0.3, 1.0), 2.5),  # top ring: blue
-		_neon_mat(Color(0.6, 0.1, 1.0), 2.5),  # bottom ring: purple
-		Color(1.0, 0.05, 0.1),
-		Color(0.0, 0.9, 1.0))
+	var vert := _neon_mat(Color(0.6, 0.1, 1.0), 2.5)   # purple
+	var top := _neon_mat(Color(0.1, 0.3, 1.0), 2.5)    # blue
+	var bot := _neon_mat(Color(0.6, 0.1, 1.0), 2.5)    # purple
+	car = _make_car(vert, top, bot, Color(1.0, 0.05, 0.1), Color(0.0, 0.9, 1.0))
 	add_child(car)
+	# Mirror copy below the track for the reflection look
+	player_mirror = _make_car(vert, top, bot,
+			Color(1.0, 0.05, 0.1), Color(0.0, 0.9, 1.0), false)
+	add_child(player_mirror)
 
 
 func _build_ai_cars() -> void:
@@ -396,10 +418,12 @@ func _build_ai_cars() -> void:
 	]
 	for s in specs:
 		var col: Color = s["color"]
-		var node := _make_car(
-			_neon_mat(col, 2.5), _neon_mat(col, 2.5), _neon_mat(col, 2.5), col, col)
+		var v := _neon_mat(col, 2.5)
+		var node := _make_car(v, v, v, col, col)
+		var mirror := _make_car(v, v, v, col, col, false)
 		add_child(node)
-		ai_cars.append({"node": node, "t": s["t"], "speed": s["speed"],
+		add_child(mirror)
+		ai_cars.append({"node": node, "mirror": mirror, "t": s["t"], "speed": s["speed"],
 				"lateral": s["lateral"], "dir": s["dir"]})
 
 	# Oncoming traffic driving towards the player on the two left lanes
@@ -413,20 +437,24 @@ func _build_ai_cars() -> void:
 	for s in oncoming:
 		var node := _make_car(white, white, white,
 				Color(1.0, 0.05, 0.1), Color(1.0, 0.6, 0.2))
+		var mirror := _make_car(white, white, white,
+				Color(1.0, 0.05, 0.1), Color(1.0, 0.6, 0.2), false)
 		add_child(node)
-		ai_cars.append({"node": node, "t": s["t"], "speed": s["speed"],
+		add_child(mirror)
+		ai_cars.append({"node": node, "mirror": mirror, "t": s["t"], "speed": s["speed"],
 				"lateral": s["lateral"], "dir": -1})
 
 
 func _make_car(vertical_mat: Material, top_mat: Material, bottom_mat: Material,
-		tail_color: Color, glow_color: Color) -> Node3D:
+		tail_color: Color, glow_color: Color, with_lights: bool = true) -> Node3D:
 	var c := Node3D.new()
 
 	# Boxy old-Volvo-sedan body: low slab plus an upright greenhouse on top
 	var body_mat := StandardMaterial3D.new()
 	body_mat.albedo_color = Color(0.01, 0.01, 0.015)
-	body_mat.metallic = 0.9
-	body_mat.roughness = 0.18
+	body_mat.metallic = 1.0
+	body_mat.roughness = 0.1
+	body_mat.cull_mode = BaseMaterial3D.CULL_DISABLED  # needed for mirrored copies
 	var body_size := Vector3(2.2, 0.75, 4.6)
 	_add_box(c, body_mat, body_size, Vector3.ZERO)
 
@@ -434,6 +462,7 @@ func _make_car(vertical_mat: Material, top_mat: Material, bottom_mat: Material,
 	cabin_mat.albedo_color = Color(0.02, 0.04, 0.08)
 	cabin_mat.metallic = 1.0
 	cabin_mat.roughness = 0.05
+	cabin_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var cabin_size := Vector3(1.95, 0.7, 2.3)
 	var cabin_center := Vector3(0.0, body_size.y * 0.5 + cabin_size.y * 0.5, 0.15)
 	_add_box(c, cabin_mat, cabin_size, cabin_center)
@@ -451,12 +480,13 @@ func _make_car(vertical_mat: Material, top_mat: Material, bottom_mat: Material,
 	var tail_mat := _neon_mat(tail_color, 10.0)
 	_add_box(c, tail_mat, Vector3(0.55, 0.18, 0.12), Vector3(-0.7, 0.15, 2.32))
 	_add_box(c, tail_mat, Vector3(0.55, 0.18, 0.12), Vector3(0.7, 0.15, 2.32))
-	var tail_light := OmniLight3D.new()
-	tail_light.position = Vector3(0.0, 0.2, 2.9)
-	tail_light.light_color = tail_color
-	tail_light.light_energy = 3.0
-	tail_light.omni_range = 9.0
-	c.add_child(tail_light)
+	if with_lights:
+		var tail_light := OmniLight3D.new()
+		tail_light.position = Vector3(0.0, 0.2, 2.9)
+		tail_light.light_color = tail_color
+		tail_light.light_energy = 3.0
+		tail_light.omni_range = 9.0
+		c.add_child(tail_light)
 
 	# Magnetic thruster lights where the wheels would have been:
 	# glowing discs under the four corners
@@ -472,12 +502,13 @@ func _make_car(vertical_mat: Material, top_mat: Material, bottom_mat: Material,
 		c.add_child(mi)
 
 	# Hover glow underneath
-	var under_light := OmniLight3D.new()
-	under_light.position = Vector3(0.0, -0.8, 0.0)
-	under_light.light_color = glow_color
-	under_light.light_energy = 4.0
-	under_light.omni_range = 10.0
-	c.add_child(under_light)
+	if with_lights:
+		var under_light := OmniLight3D.new()
+		under_light.position = Vector3(0.0, -0.8, 0.0)
+		under_light.light_color = glow_color
+		under_light.light_energy = 4.0
+		under_light.omni_range = 10.0
+		c.add_child(under_light)
 
 	return c
 
@@ -505,6 +536,12 @@ func _add_outline(parent: Node, size: Vector3,
 	_add_box(parent, bottom_mat, Vector3(t, t, size.z), center + Vector3(hw, -hh, 0.0))
 
 
+func _sync_mirror(mirror: Node3D, src: Node3D) -> void:
+	mirror.position = Vector3(src.position.x, -src.position.y, src.position.z)
+	mirror.rotation = src.rotation
+	mirror.scale = Vector3(1.0, -1.0, 1.0)
+
+
 func _setup_camera() -> void:
 	camera = Camera3D.new()
 	camera.fov = 70.0
@@ -530,6 +567,7 @@ func _process(delta: float) -> void:
 	car.position = p + side * PLAYER_LATERAL + Vector3(0.0, hover, 0.0)
 	# Face travel direction (car's nose is -Z)
 	car.rotation = Vector3(0.0, atan2(tan.x, tan.z) + PI, 0.0)
+	_sync_mirror(player_mirror, car)
 
 	# AI cars and oncoming traffic loop the track in their own lane/speed/dir
 	for c in ai_cars:
@@ -541,6 +579,7 @@ func _process(delta: float) -> void:
 		c["node"].position = ap + aside * c["lateral"] + Vector3(0.0, a_hover, 0.0)
 		var f: Vector3 = _track_tangent(t) * c["dir"]
 		c["node"].rotation = Vector3(0.0, atan2(f.x, f.z) + PI, 0.0)
+		_sync_mirror(c["mirror"], c["node"])
 
 	# Close chase cam so the player car sits big and low in frame
 	var cam_pos := car.position - tan * 10.5 + Vector3(0.0, 5.0, 0.0)
