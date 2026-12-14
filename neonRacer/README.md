@@ -451,6 +451,8 @@ DISPLAY=:0 godot --path . --script res://tools/screenshot_tool.gd
 | `screenshots/level_10_2026-12-14_20-57-05.png` | 2026-12-14 20:57:05 | Level 10 "Neon Valley 10": 13-car field, POS 8/13 in the HUD |
 | `screenshots/level_creator_2026-12-14_21-36-09.png` | 2026-12-14 21:36:09 | Level creator: grid with placed pieces, palette, name + description, track-length readout |
 | `screenshots/level_select_2026-12-14_21-36-10.png` | 2026-12-14 21:36:10 | Level select scrolled to the YOUR LEVELS section + Create Level button |
+| `screenshots/nitro_start_2026-12-14_22-14-52.png` | 2026-12-14 22:14:52 | Race start: HUD shows NITRO ★☆☆ (you begin with one nitro charge) |
+| `screenshots/player_tailights_2026-12-14_22-14-52.png` | 2026-12-14 22:14:52 | Player car rear: tail lights are now a horizontal bar (vertical segment removed) |
 
 ## Git structure
 
