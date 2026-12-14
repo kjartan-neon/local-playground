@@ -14,11 +14,9 @@ Everything is generated procedurally in `scripts/level_1.gd`, so the track shape
 colors and counts are easy to tweak via the constants at the top of the script:
 
 - **Track**: 4-lane oval racing surface (2 lanes per direction) with a shiny dark
-  semi-reflective material, glowing neon edge strips (magenta outside, cyan inside),
-  a solid white center line between opposite directions and dashed white dividers
-  between lanes going the same way
-- **Car reflections**: mirror-inverted copies of every car under the track surface
-  read as neon reflections on the road
+  material, glowing neon edge strips (magenta outside, cyan inside), a solid white
+  center line between opposite directions and dashed white dividers between lanes
+  going the same way
 - **Fences**: posts with double rails on both sides, topped with matching neon strips
 - **Overhead lights**: 8 lamp posts with glowing lamp heads and spotlights over the track
 - **Cars**: boxy old-Volvo-sedan shape (low slab body + upright greenhouse cabin),
@@ -77,6 +75,8 @@ godot --path . --script res://tools/screenshot_tool.gd
 | `screenshots/level_1_2026-12-14_10-24-43.png` | 2026-12-14 10:24:43 | Level 1: 4-lane track, solid white divider, oncoming traffic on the left, rivals ahead |
 | `screenshots/start_screen_2026-12-14_10-36-12.png` | 2026-12-14 10:36:12 | Start screen with title and button |
 | `screenshots/level_1_2026-12-14_10-36-15.png` | 2026-12-14 10:36:15 | Level 1: car reflections on the track, dashed lane dividers, solid center line |
+| `screenshots/start_screen_2026-12-14_10-42-15.png` | 2026-12-14 10:42:15 | Start screen with title and button |
+| `screenshots/level_1_2026-12-14_10-42-18.png` | 2026-12-14 10:42:18 | Level 1: opaque track, lane markings kept, reflections removed |
 
 ## Git structure
 
