@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Neon Racers app icon: night road in perspective with a neon hot hatch -->
+  <defs>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="256" height="256" rx="48" fill="#0c0420"/>
+  <g filter="url(#glow)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- road edges converging to the horizon -->
+    <path d="M18 238 L112 120" stroke="#ff1acc" stroke-width="7"/>
+    <path d="M238 238 L144 120" stroke="#00e5ff" stroke-width="7"/>
+    <path d="M128 238 L128 214 M128 192 L128 176 M128 160 L128 150" stroke="#ffffff" stroke-width="5"/>
+    <!-- hatchback silhouette: body, greenhouse, window pillar -->
+    <path d="M58 150 L58 126 Q60 116 74 112 L92 82 Q96 76 106 76 L164 76 Q174 76 180 84 L198 112 Q198 112 198 112 Q206 116 206 126 L206 150 Z"
+          stroke="#9a1aff" stroke-width="7" fill="#0c0420"/>
+    <path d="M86 112 L102 86 L154 86 L170 112 Z" stroke="#1a4dff" stroke-width="5"/>
+    <path d="M128 86 L128 112" stroke="#1a4dff" stroke-width="5"/>
+    <!-- tail lights -->
+    <path d="M70 130 L94 130 M162 130 L186 130" stroke="#ff1a33" stroke-width="8"/>
+    <!-- thruster discs -->
+    <ellipse cx="80" cy="160" rx="18" ry="5" stroke="#00e5ff" stroke-width="6"/>
+    <ellipse cx="184" cy="160" rx="18" ry="5" stroke="#00e5ff" stroke-width="6"/>
+  </g>
+</svg>

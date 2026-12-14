@@ -1,60 +1,177 @@
 # Neon Racers
 
 A simple arcade racing game built with **Godot 4.3**, set on a neon-lit night track.
+Race a hovering hot hatch for 3 laps around a 4-lane oval, dodge oncoming traffic,
+drift for boosts and save your nitro for the right moment. Plays with a keyboard
+on desktop or with touch controls on Android phones and tablets.
 
-## Current state
+## Controls
+
+### Keyboard
+
+| Key | Action |
+|-----|--------|
+| **W** / **↑** | Throttle |
+| **S** / **↓** | Brake |
+| **A** / **←**, **D** / **→** | Steer across the lanes |
+| **SPACE** (or **SHIFT**) + steer | Drift; release to boost |
+| **E** (or **ENTER**) | Fire a nitro charge |
+| **ESC** | Back to the start screen |
+
+### Touch (mobile mode)
+
+| Button | Where | Action |
+|--------|-------|--------|
+| **◀ ▶** | bottom left (left thumb) | Steer; slide your thumb between them to rock left/right |
+| **GAS** | bottom right (right thumb) | Throttle |
+| **BRAKE** | right, next to GAS | Brake |
+| **DRIFT** + steer | right, above BRAKE | Drift; let go to boost |
+| **NITRO** | right, above GAS | Fire a nitro charge (the button shows how many you have) |
+| **II** | top right | Back to the start screen (the Android back button does the same) |
+
+Buttons are multitouch: steer with one thumb while holding GAS (or firing NITRO)
+with the other.
+
+**Mobile mode** is on automatically in phone/tablet builds (Android) and can be
+toggled with the *Mobile mode (touch controls)* switch on the start screen. On
+desktop, mouse clicks act as touches (`emulate_touch_from_mouse`), so you can try the
+touch layout without a phone.
+
+## Game mechanics
+
+### Race rules
+- **3 laps** around the oval. 4 neon checkpoint gates (white start/finish gate, cyan
+  checkpoints) mark progress.
+- The HUD shows race time, lap, checkpoint, speed in km/h, nitro charges
+  (`NITRO ★☆☆`) and DRIFT / BOOST / NITRO!! status.
+- After the 3rd lap a finish overlay shows your final time and the car coasts to a
+  stop.
+
+### Driving
+- **Speed**: in world units per second (one lap is ~320 units), so speed feels the
+  same on the tight ends and the gentle sides of the oval. Throttle is punchy and
+  tapers off toward a ~250 km/h top speed. Let go and drag slows you to a ~43 km/h
+  crawl. The brake is strong.
+- **Steering**: the car follows the track; steering moves it sideways across the
+  4 lanes. Sideways speed builds quickly and carries a little momentum. Counter-steer
+  snaps back faster, and you get more steering at higher speed.
+- **Body motion**: the nose points along the actual direction of travel (exaggerated
+  for arcade feel), the body banks into turns, squats on throttle and dives on the
+  brake, and the car hovers with a gentle bob.
+- **Walls**: hitting a track edge bounces you back with a small speed loss and a
+  camera jolt; gently leaning on it just slides you along without losing speed.
+
+### Drift boost
+- Hold **SPACE** (or SHIFT) while steering above ~110 km/h to drift: the tail swings
+  out further, steering gets slidier and the thrusters pulse.
+- Release after at least 0.5 s (`DRIFT READY` in the HUD) for a **boost** up to
+  ~350 km/h. Longer drifts give longer boosts (about 1 to 2.2 s).
+
+### Nitro
+- **Nitro stars**: only **3** spinning gold neon stars sit on the track, at fixed
+  spots just before the gentler sides of the oval. One is in your outer lane. Two are
+  in the **oncoming lanes**, so grabbing them means crossing into traffic.
+- Drive through a star to collect a charge (carry up to 3). A collected star takes
+  25 s (about 3 laps) to come back, so each star is roughly one pickup per race.
+  Choosing when to grab and when to burn is the strategy.
+- Press **E** (or ENTER) to burn a charge: 2.2 s of thrust up to ~450 km/h, a much
+  wider field of view, camera rumble, nose lift and blazing thrusters.
+- **Nitro speed lines** appear only while nitro burns: ~110 neon dashes laid along the
+  track ahead stream toward the car and bend with the curve of the oval.
+- Hitting traffic cancels the burn (and any drift boost).
+
+### Traffic and collisions
+- **Rivals**: 3 AI racers (green, yellow, teal) in your direction on the two right
+  lanes. They rubber-band (push harder when you're ahead, ease off with a big
+  lead), pull out to overtake slower cars (including you) when the other lane is
+  clear, otherwise tuck in behind, and swap lanes now and then. They lean and point
+  their nose into lane changes like the player car.
+- **Oncoming traffic**: 4 white sedans drive towards you in the two left lanes and
+  swap lanes occasionally, never right in front of you.
+- **Hits**: touching a car shoves you sideways and costs speed (30% from a rival,
+  55% head-on with oncoming traffic), shakes the camera and pushes the other car
+  aside. A short cooldown prevents repeat hits.
+
+### Camera
+- Low, close arcade chase cam that stays locked to the car at any speed.
+- Widens its field of view and pulls back as you speed up (more on boost, most on
+  nitro), trails slightly to the side so the car swings in frame on lane changes,
+  rolls with the car's bank and shakes on impacts.
+
+## Look and world
 
 ### Start screen (`scenes/start_screen.tscn`)
-- Dark purple background
-- "Neon Racers" title in neon cyan
-- **Start** button that loads Level 1
+- Dark purple background, "Neon Racers" title in neon cyan, and a **Start** button
+  that loads Level 1 (keyboard focus starts on it, so ENTER/SPACE starts the race)
+- *Mobile mode (touch controls)* toggle
+- Controls hint in the bottom left: keyboard controls, or touch controls when mobile
+  mode is on
+- The player car slowly rotating and hovering on a magenta neon turntable in the
+  bottom-right corner (a 3D `SubViewport` built with the same `CarBuilder` code as
+  the race)
 
 ### Level 1 (`scenes/level_1.tscn`)
-Everything is generated procedurally in `scripts/level_1.gd`, so the track shape,
-colors and counts are easy to tweak via the constants at the top of the script:
+Everything is generated procedurally in `scripts/level_1.gd`:
 
-- **Track**: 4-lane oval racing surface (2 lanes per direction) with a shiny dark
-  material, glowing neon edge strips (magenta outside, cyan inside), a solid white
-  center line between opposite directions and dashed white dividers between lanes
-  going the same way
+- **Track**: 4-lane oval (2 lanes per direction) with a shiny dark surface, glowing
+  neon edge strips (magenta outside, cyan inside), a solid white center line between
+  opposite directions and dashed white dividers between lanes going the same way
 - **Fences**: posts with double rails on both sides, topped with matching neon strips
-- **Overhead lights**: 8 lamp posts with glowing lamp heads and spotlights over the track
-- **Cars**: boxy old-Volvo-sedan shape (low slab body + upright greenhouse cabin),
-  black glossy paint, neon silhouette outlines, headlights and tail lights, and
-  magnetic thruster glow discs where the wheels would have been
-- **Player car**: rounded VW Golf-hatchback shape (ellipsoid body + cabin hugged by
-  purple/blue neon rings), red tail lights, cyan thrusters; hovers just above the
-  road surface and a low, close arcade chase cam keeps it big in frame. The AI cars
-  keep the boxy Volvo-sedan look
-  **Drivable**: W/S (or arrows) throttle and brake, A/D (or arrows) steer sideways
-  across the lanes; hitting traffic briefly kills speed, so dodging matters
-- **AI cars**: 3 computer-controlled rivals with green, yellow and teal silhouettes
-  and matching thruster lights, racing in different lanes at different speeds
-- **Oncoming traffic**: 4 white-silhouette cars with amber thruster lights drive
-  towards the player in the left 2 lanes
+- **Overhead lights**: 8 lamp posts with glowing lamp heads and spotlights; posts
+  and arms are traced with magenta neon edges (matching the outer track strip) and
+  each lamp head has a white neon rim, so they stand out against the night sky
+- **Cars**: built by `scripts/car_builder.gd`; body meshes lofted from side-profile
+  control points (`SHAPE_HATCH`, `SHAPE_SEDAN`), black glossy paint with glass windows under a "floating" black
+  roof, traced with neon feature lines, swept-back headlights, tail lights, and
+  glowing disc thrusters where the wheels would be
+  - **Player**: Chevy Bolt EV / VW Golf hot-hatch shape (short nose, steep
+    windshield, tall greenhouse, straight window line, near-vertical hatch), blue
+    roof rail and window frames, purple shoulder and rocker, red GTI-style grille
+    stripe, wrap-around red tail lights, cyan thrusters
+  - **AI**: Tesla Model S-style long, low fastback sedans. Rivals glow in their own
+    colour; oncoming cars are white with amber thrusters
 - **Sky**: night-sky gradient, 350 stars on a dome, and a large moon
 - **Atmosphere**: fog, bloom/glow, filmic tonemapping
-- **Race rules**: 4 neon checkpoint gates (white start/finish gate, cyan checkpoints),
-  HUD with timer, lap counter and checkpoint progress; the level is complete after
-  **3 rounds**, showing a finish overlay with the final time
-- **ESC** returns to the start screen
+
+### Tuning
+All gameplay numbers are constants at the top of `scripts/level_1.gd`:
+
+| Constant | What it controls |
+|----------|------------------|
+| `SPEED_MAX`, `SPEED_BOOST`, `SPEED_NITRO` | Top speed normally, on drift boost and on nitro |
+| `ACCEL`, `BRAKE`, `DRAG` | Throttle, brake and coasting slowdown |
+| `STEER_SPEED`, `STEER_RESPONSE`, `GRIP` | Sideways speed, how fast it builds, how fast it dies |
+| `DRIFT_CHARGE_MIN`, `BOOST_TIME` | Drift time needed for a boost, boost length |
+| `NITRO_SPOTS`, `NITRO_RESPAWN`, `NITRO_MAX`, `NITRO_TIME` | Star placement, respawn time, charges carried, burn length |
+| `HIT_ALONG`, `HIT_ACROSS` | Collision box against traffic |
+| `LAPS_TOTAL`, `CHECKPOINTS` | Race length and gates |
 
 ## Project structure
 
 ```
 neonRacer/
-├── project.godot              # Godot 4.3 project config (main scene: start screen)
+├── project.godot              # Godot 4.3 project config (main scene: start screen,
+│                              #   landscape, canvas_items stretch, touch settings)
+├── export_presets.cfg         # Android export preset (debug APK -> build/)
+├── icon.svg                   # App icon (neon hatchback on a night road)
 ├── scenes/
-│   ├── start_screen.tscn      # Menu: title + Start button
+│   ├── start_screen.tscn      # Menu: title + Start button (rest added by script)
 │   └── level_1.tscn           # Level 1 (built by script)
 ├── scripts/
-│   ├── start_screen.gd        # Wires the Start button -> level_1
-│   └── level_1.gd             # Procedural track, fences, lights, sky, car
+│   ├── start_screen.gd        # Start button, mobile toggle, controls hint, car showcase
+│   ├── level_1.gd             # Procedural track, lights, sky, driving, AI, nitro, HUD
+│   ├── car_builder.gd         # Lofted neon car bodies (player hatch + AI sedans)
+│   ├── game_settings.gd       # Mobile-mode flag + named input actions (keys)
+│   └── touch_controls.gd      # Multitouch on-screen buttons for mobile mode
 ├── tools/
 │   └── screenshot_tool.gd     # Captures timestamped PNGs of both scenes
 ├── screenshots/               # Captured game screenshots (dated filenames)
-└── .gitignore                 # Excludes the .godot/ cache
+└── .gitignore                 # Excludes the .godot/ cache, *.import, build/, logs
 ```
+
+Inputs are named actions (`accelerate`, `brake`, `steer_left`, `steer_right`,
+`drift`, `nitro`, `menu`) registered in `game_settings.gd`; the keyboard and the touch
+buttons both drive them, so the level code doesn't care which is used.
 
 ## Running
 
@@ -63,6 +180,27 @@ Open the project in the Godot 4.3 editor, or run from the command line:
 ```bash
 godot --path .            # launches the start screen
 ```
+
+### Android
+
+Requirements (set once in the Godot editor under *Editor Settings → Export →
+Android*): Android SDK, a JDK (17+), a debug keystore, and the Godot 4.3 export
+templates (*Editor → Manage Export Templates*). With those in place, build a signed
+debug APK from the command line:
+
+```bash
+godot --headless --path . --export-debug "Android" build/neon_racers.apk
+adb install -r build/neon_racers.apk   # install on a USB-connected phone
+```
+
+Or in the editor: *Project → Export… → Android → Export Project*, or use the
+one-click deploy button with a phone connected. The preset builds for arm64-v8a and
+armeabi-v7a, runs fullscreen (immersive) in landscape, and leaves `screenshots/`,
+`tools/` and `build/` out of the package. The package name is the placeholder
+`com.example.neonracers`; change it (and set up a release keystore) before
+publishing to the Play Store.
+
+### Taking screenshots
 
 Take fresh screenshots with:
 
@@ -90,6 +228,21 @@ godot --path . --script res://tools/screenshot_tool.gd
 | `screenshots/level_1_2026-12-14_11-28-02.png` | 2026-12-14 11:28:02 | Level 1: cars just above the road, low close arcade chase cam |
 | `screenshots/start_screen_2026-12-14_11-38-18.png` | 2026-12-14 11:38:18 | Start screen with title and button |
 | `screenshots/level_1_2026-12-14_11-38-22.png` | 2026-12-14 11:38:22 | Level 1: rounded Golf-hatchback player car with neon rings |
+| `screenshots/start_screen_2026-12-14_12-00-27.png` | 2026-12-14 12:00:27 | Start screen with title and button |
+| `screenshots/level_1_2026-12-14_12-00-29.png` | 2026-12-14 12:00:29 | Level 1: Bolt EV / Golf hot-hatch player car with neon feature lines |
+| `screenshots/start_screen_2026-12-14_12-13-28.png` | 2026-12-14 12:13:28 | Start screen with title and button |
+| `screenshots/level_1_2026-12-14_12-13-30.png` | 2026-12-14 12:13:30 | Level 1: hatchback player car with neon disc thrusters at the wheel positions |
+| `screenshots/start_screen_2026-12-14_12-28-17.png` | 2026-12-14 12:28:17 | Start screen with title and button |
+| `screenshots/level_1_2026-12-14_12-28-19.png` | 2026-12-14 12:28:19 | Level 1: straight-window hatchback, Model S-style traffic, km/h HUD and drift/boost hint |
+| `screenshots/start_screen_2026-12-14_12-33-43.png` | 2026-12-14 12:33:43 | Start screen with title and button |
+| `screenshots/level_1_2026-12-14_12-33-45.png` | 2026-12-14 12:33:45 | Level 1: gold nitro stars on the track, nitro charges in the HUD |
+| `screenshots/start_screen_2026-12-14_12-38-02.png` | 2026-12-14 12:38:02 | Start screen with title and button |
+| `screenshots/level_1_2026-12-14_12-38-04.png` | 2026-12-14 12:38:04 | Level 1: only 3 nitro stars for strategic nitro use |
+| `screenshots/start_screen_2026-12-14_12-44-08.png` | 2026-12-14 12:44:08 | Start screen with title and button |
+| `screenshots/level_1_2026-12-14_12-44-10.png` | 2026-12-14 12:44:10 | Level 1: lamp posts traced with magenta neon outlines |
+| `screenshots/start_screen_2026-12-14_12-58-21.png` | 2026-12-14 12:58:21 | Start screen: keyboard controls hint, mobile mode toggle, rotating player car on a neon turntable |
+| `screenshots/level_1_2026-12-14_12-58-23.png` | 2026-12-14 12:58:23 | Level 1 (desktop mode) |
+| `screenshots/level_1_mobile_2026-12-14_13-01-24.png` | 2026-12-14 13:01:24 | Level 1 in mobile mode: touch buttons (steer, GAS held, BRAKE, DRIFT, NITRO, pause) |
 
 ## Git structure
 
@@ -101,7 +254,7 @@ godot --path . --script res://tools/screenshot_tool.gd
 
 ## Ideas for next steps
 
-- Boost pads and obstacles
+- Obstacles on the track
 - Sound and music
 - Crash/spin-out effect on contact instead of just slowdown
 - More track shapes (the oval is fully parameterized)

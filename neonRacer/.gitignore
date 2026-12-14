@@ -1,3 +1,16 @@
-# Godot 4+
+# Godot 4+ editor/runtime cache (rebuilt on every run)
 .godot/
+
+# Import metadata Godot writes next to assets (e.g. screenshots/*.png.import)
 *.import
+
+# Temp files Godot leaves behind while saving
+*.tmp
+
+# Export builds and logs
+/build/
+/export/
+*.log
+
+# macOS
+.DS_Store
