@@ -3,12 +3,13 @@ extends Node3D
 # --- Track shape (oval) ---
 const TRACK_A := 60.0          # half-width (x)
 const TRACK_B := 40.0          # half-depth (z)
-const TRACK_WIDTH := 14.0
+const TRACK_WIDTH := 24.0      # 4 lanes, 2 per direction
 const SEGMENTS := 128
 const FENCE_STEPS := 48
 const LAMP_COUNT := 8
 
 const CAR_SPEED := 0.22        # radians of track parameter per second
+const PLAYER_LATERAL := 3.0    # player drives in the right inner lane
 const OUTLINE_THICK := 0.06
 
 var camera: Camera3D
@@ -31,7 +32,7 @@ func _ready() -> void:
 	_build_ground()
 	_build_track()
 	_build_neon_edges()
-	_build_center_dashes()
+	_build_center_line()
 	_build_fences()
 	_build_overhead_lights()
 	_build_sky()
@@ -54,6 +55,11 @@ func _track_tangent(t: float) -> Vector3:
 func _track_normal(t: float) -> Vector3:
 	var tan := _track_tangent(t)
 	return Vector3(tan.z, 0.0, -tan.x)
+
+
+func _side_vector(t: float) -> Vector3:
+	# Right-hand side of the travel direction (positive = player's right)
+	return _track_tangent(t).cross(Vector3.UP).normalized()
 
 
 func _add_box(parent: Node, mat: Material, size: Vector3, pos: Vector3, yaw: float = 0.0) -> MeshInstance3D:
@@ -207,23 +213,35 @@ func _build_neon_edges() -> void:
 			]), mat)
 
 
-func _build_center_dashes() -> void:
-	var mat := _neon_mat(Color(0.7, 0.9, 1.0), 1.5)
-	for i in range(0, SEGMENTS, 4):
+func _build_center_line() -> void:
+	# Solid white line dividing the 2x2 lanes (oncoming | same direction)
+	var mat := _neon_mat(Color(1.0, 1.0, 1.0), 2.0)
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var idx := PackedInt32Array()
+	for i in range(SEGMENTS + 1):
 		var t := float(i) / SEGMENTS * TAU
-		var c := _track_point(t)
-		var d := _track_tangent(t)
-		var side := Vector3(d.z, 0.0, -d.x) * 0.25
-		var fwd := d * 1.2
-		var y := 0.03
-		_make_quad_mesh(PackedVector3Array([
-			Vector3(c.x - fwd.x + side.x, y, c.z - fwd.z + side.z),
-			Vector3(c.x + fwd.x + side.x, y, c.z + fwd.z + side.z),
-			Vector3(c.x + fwd.x - side.x, y, c.z + fwd.z - side.z),
-			Vector3(c.x - fwd.x + side.x, y, c.z - fwd.z + side.z),
-			Vector3(c.x + fwd.x - side.x, y, c.z + fwd.z - side.z),
-			Vector3(c.x - fwd.x - side.x, y, c.z - fwd.z - side.z),
-		]), mat)
+		var p := _track_point(t)
+		var s := _side_vector(t)
+		var up := Vector3(0.0, 0.04, 0.0)
+		verts.append(p + s * 0.15 + up)
+		verts.append(p - s * 0.15 + up)
+		normals.append(Vector3.UP)
+		normals.append(Vector3.UP)
+	for i in range(SEGMENTS):
+		var a := i * 2
+		idx.append_array([a, a + 1, a + 2, a + 1, a + 3, a + 2])
+	var st := ArrayMesh.new()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = idx
+	st.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	st.surface_set_material(0, mat)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st
+	add_child(mi)
 
 
 # ---------- fences ----------
@@ -370,18 +388,34 @@ func _build_car() -> void:
 
 
 func _build_ai_cars() -> void:
-	# Start grid: AI cars spread ahead of the player in different lanes
+	# Start grid: rivals spread ahead of the player on the two right lanes
 	var specs := [
-		{"color": Color(0.25, 1.0, 0.35), "t": 0.5, "speed": 0.19, "lateral": -4.5},  # green
-		{"color": Color(1.0, 0.85, 0.1), "t": 0.9, "speed": 0.24, "lateral": 4.5},    # yellow
-		{"color": Color(0.0, 0.85, 0.8), "t": 2.0, "speed": 0.21, "lateral": 0.0},    # teal
+		{"color": Color(0.25, 1.0, 0.35), "t": 0.9, "speed": 0.19, "lateral": 9.0, "dir": 1},   # green
+		{"color": Color(1.0, 0.85, 0.1), "t": 1.6, "speed": 0.24, "lateral": 3.0, "dir": 1},    # yellow
+		{"color": Color(0.0, 0.85, 0.8), "t": 2.6, "speed": 0.21, "lateral": 9.0, "dir": 1},    # teal
 	]
 	for s in specs:
 		var col: Color = s["color"]
 		var node := _make_car(
 			_neon_mat(col, 2.5), _neon_mat(col, 2.5), _neon_mat(col, 2.5), col, col)
 		add_child(node)
-		ai_cars.append({"node": node, "t": s["t"], "speed": s["speed"], "lateral": s["lateral"]})
+		ai_cars.append({"node": node, "t": s["t"], "speed": s["speed"],
+				"lateral": s["lateral"], "dir": s["dir"]})
+
+	# Oncoming traffic driving towards the player on the two left lanes
+	var oncoming := [
+		{"t": 1.5, "speed": 0.26, "lateral": -3.0},
+		{"t": 3.2, "speed": 0.24, "lateral": -9.0},
+		{"t": 4.8, "speed": 0.28, "lateral": -3.0},
+		{"t": 6.1, "speed": 0.22, "lateral": -9.0},
+	]
+	var white := _neon_mat(Color(0.9, 0.95, 1.0), 2.5)
+	for s in oncoming:
+		var node := _make_car(white, white, white,
+				Color(1.0, 0.05, 0.1), Color(1.0, 0.6, 0.2))
+		add_child(node)
+		ai_cars.append({"node": node, "t": s["t"], "speed": s["speed"],
+				"lateral": s["lateral"], "dir": -1})
 
 
 func _make_car(vertical_mat: Material, top_mat: Material, bottom_mat: Material,
@@ -491,20 +525,22 @@ func _process(delta: float) -> void:
 	car_t += delta * CAR_SPEED
 	var p := _track_point(car_t)
 	var tan := _track_tangent(car_t)
+	var side := _side_vector(car_t)
 	var hover := 5.5 + sin(now * 2.0) * 0.4
-	car.position = Vector3(p.x, hover, p.z)
+	car.position = p + side * PLAYER_LATERAL + Vector3(0.0, hover, 0.0)
 	# Face travel direction (car's nose is -Z)
 	car.rotation = Vector3(0.0, atan2(tan.x, tan.z) + PI, 0.0)
 
-	# AI cars: each loops the track in its own lane at its own speed
+	# AI cars and oncoming traffic loop the track in their own lane/speed/dir
 	for c in ai_cars:
-		c["t"] += delta * c["speed"]
-		var ap := _track_point(c["t"])
-		var an := _track_normal(c["t"])
-		var a_hover := 5.5 + sin(now * 2.0 + c["t"]) * 0.4
-		c["node"].position = Vector3(ap.x + an.x * c["lateral"], a_hover, ap.z + an.z * c["lateral"])
-		var atan := _track_tangent(c["t"])
-		c["node"].rotation = Vector3(0.0, atan2(atan.x, atan.z) + PI, 0.0)
+		c["t"] += delta * c["speed"] * c["dir"]
+		var t: float = c["t"]
+		var ap := _track_point(t)
+		var aside := _side_vector(t)
+		var a_hover := 5.5 + sin(now * 2.0 + t) * 0.4
+		c["node"].position = ap + aside * c["lateral"] + Vector3(0.0, a_hover, 0.0)
+		var f: Vector3 = _track_tangent(t) * c["dir"]
+		c["node"].rotation = Vector3(0.0, atan2(f.x, f.z) + PI, 0.0)
 
 	# Close chase cam so the player car sits big and low in frame
 	var cam_pos := car.position - tan * 10.5 + Vector3(0.0, 5.0, 0.0)
