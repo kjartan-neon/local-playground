@@ -44,10 +44,22 @@ var end_label: Label
 
 var _box_mesh: BoxMesh
 var _cyl_mesh: CylinderMesh
+var _sphere_mesh: SphereMesh
+var _torus_mesh: TorusMesh
 
 
 func _ready() -> void:
 	_box_mesh = BoxMesh.new() # unit cube, scaled per instance
+	_sphere_mesh = SphereMesh.new()
+	_sphere_mesh.radius = 1.0
+	_sphere_mesh.height = 2.0
+	_sphere_mesh.radial_segments = 24
+	_sphere_mesh.rings = 16
+	_torus_mesh = TorusMesh.new()
+	_torus_mesh.inner_radius = 1.0
+	_torus_mesh.outer_radius = 1.08
+	_torus_mesh.rings = 16
+	_torus_mesh.ring_segments = 24
 	_cyl_mesh = CylinderMesh.new()
 	_cyl_mesh.top_radius = 0.4
 	_cyl_mesh.bottom_radius = 0.4
@@ -442,7 +454,7 @@ func _build_car() -> void:
 	var vert := _neon_mat(Color(0.6, 0.1, 1.0), 2.5)   # purple
 	var top := _neon_mat(Color(0.1, 0.3, 1.0), 2.5)    # blue
 	var bot := _neon_mat(Color(0.6, 0.1, 1.0), 2.5)    # purple
-	car = _make_car(vert, top, bot, Color(1.0, 0.05, 0.1), Color(0.0, 0.9, 1.0))
+	car = _make_car(vert, top, bot, Color(1.0, 0.05, 0.1), Color(0.0, 0.9, 1.0), true, true)
 	add_child(car)
 
 
@@ -478,40 +490,68 @@ func _build_ai_cars() -> void:
 
 
 func _make_car(vertical_mat: Material, top_mat: Material, bottom_mat: Material,
-		tail_color: Color, glow_color: Color, with_lights: bool = true) -> Node3D:
+		tail_color: Color, glow_color: Color, with_lights: bool = true,
+		round_body: bool = false) -> Node3D:
 	var c := Node3D.new()
 
-	# Boxy old-Volvo-sedan body: low slab plus an upright greenhouse on top
 	var body_mat := StandardMaterial3D.new()
 	body_mat.albedo_color = Color(0.01, 0.01, 0.015)
 	body_mat.metallic = 1.0
 	body_mat.roughness = 0.1
-	body_mat.cull_mode = BaseMaterial3D.CULL_DISABLED  # needed for mirrored copies
-	var body_size := Vector3(2.2, 0.75, 4.6)
-	_add_box(c, body_mat, body_size, Vector3.ZERO)
-
+	body_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var cabin_mat := StandardMaterial3D.new()
 	cabin_mat.albedo_color = Color(0.02, 0.04, 0.08)
 	cabin_mat.metallic = 1.0
 	cabin_mat.roughness = 0.05
 	cabin_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var cabin_size := Vector3(1.95, 0.7, 2.3)
-	var cabin_center := Vector3(0.0, body_size.y * 0.5 + cabin_size.y * 0.5, 0.15)
-	_add_box(c, cabin_mat, cabin_size, cabin_center)
 
-	# Thin neon silhouette outline so the car stays visible on the track
-	_add_outline(c, body_size, vertical_mat, top_mat, bottom_mat)
-	_add_outline(c, cabin_size, vertical_mat, top_mat, bottom_mat, cabin_center)
+	# Light/thruster placement differs between the boxy sedan and the round hatch
+	var hx := 0.7
+	var hz := -2.32
+	var tz := 2.32
+	var thruster := Vector3(1.0, -0.45, 1.45)
+
+	if round_body:
+		# Golf-style rounded hatchback: ellipsoid body + cabin, neon rings hugging
+		# the curves instead of box edges
+		var body_mi := MeshInstance3D.new()
+		body_mi.mesh = _sphere_mesh
+		body_mi.material_override = body_mat
+		body_mi.scale = Vector3(1.1, 0.45, 2.3)
+		c.add_child(body_mi)
+		var cabin_mi := MeshInstance3D.new()
+		cabin_mi.mesh = _sphere_mesh
+		cabin_mi.material_override = cabin_mat
+		cabin_mi.scale = Vector3(0.975, 0.35, 1.15)
+		cabin_mi.position = Vector3(0.0, 0.72, 0.25)
+		c.add_child(cabin_mi)
+		_add_ring(c, vertical_mat, Vector3(1.16, 0.25, 2.36), Vector3.ZERO)
+		_add_ring(c, bottom_mat, Vector3(0.95, 0.25, 1.95), Vector3(0.0, -0.25, 0.0))
+		_add_ring(c, top_mat, Vector3(1.03, 0.25, 1.21), Vector3(0.0, 0.72, 0.25))
+		hx = 0.5
+		hz = -2.05
+		tz = 2.05
+		thruster = Vector3(0.8, -0.5, 1.2)
+	else:
+		# Boxy old-Volvo-sedan body: low slab plus an upright greenhouse on top
+		var body_size := Vector3(2.2, 0.75, 4.6)
+		_add_box(c, body_mat, body_size, Vector3.ZERO)
+		var cabin_size := Vector3(1.95, 0.7, 2.3)
+		var cabin_center := Vector3(0.0, body_size.y * 0.5 + cabin_size.y * 0.5, 0.15)
+		_add_box(c, cabin_mat, cabin_size, cabin_center)
+		# Thin neon silhouette outline so the car stays visible on the track
+		_add_outline(c, body_size, vertical_mat, top_mat, bottom_mat)
+		_add_outline(c, cabin_size, vertical_mat, top_mat, bottom_mat, cabin_center)
 
 	# White headlights at the front (-Z)
 	var head_mat := _neon_mat(Color(0.9, 0.95, 1.0), 6.0)
-	_add_box(c, head_mat, Vector3(0.5, 0.15, 0.1), Vector3(-0.7, 0.15, -2.32))
-	_add_box(c, head_mat, Vector3(0.5, 0.15, 0.1), Vector3(0.7, 0.15, -2.32))
+	_add_box(c, head_mat, Vector3(0.5, 0.15, 0.1), Vector3(-hx, 0.15, hz))
+	_add_box(c, head_mat, Vector3(0.5, 0.15, 0.1), Vector3(hx, 0.15, hz))
 
 	# Neon tail lights (rear is +Z since the car flies along its -Z axis)
 	var tail_mat := _neon_mat(tail_color, 10.0)
-	_add_box(c, tail_mat, Vector3(0.55, 0.18, 0.12), Vector3(-0.7, 0.15, 2.32))
-	_add_box(c, tail_mat, Vector3(0.55, 0.18, 0.12), Vector3(0.7, 0.15, 2.32))
+	_add_box(c, tail_mat, Vector3(0.55, 0.18, 0.12), Vector3(-hx, 0.15, tz))
+	_add_box(c, tail_mat, Vector3(0.55, 0.18, 0.12), Vector3(hx, 0.15, tz))
 	if with_lights:
 		var tail_light := OmniLight3D.new()
 		tail_light.position = Vector3(0.0, 0.2, 2.9)
@@ -523,15 +563,13 @@ func _make_car(vertical_mat: Material, top_mat: Material, bottom_mat: Material,
 	# Magnetic thruster lights where the wheels would have been:
 	# glowing discs under the four corners
 	var thruster_mat := _neon_mat(glow_color, 6.0)
-	for pos in [
-			Vector3(-1.0, -0.45, -1.45), Vector3(1.0, -0.45, -1.45),
-			Vector3(-1.0, -0.45, 1.45), Vector3(1.0, -0.45, 1.45),
-		]:
-		var mi := MeshInstance3D.new()
-		mi.mesh = _cyl_mesh
-		mi.material_override = thruster_mat
-		mi.position = pos
-		c.add_child(mi)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var mi := MeshInstance3D.new()
+			mi.mesh = _cyl_mesh
+			mi.material_override = thruster_mat
+			mi.position = Vector3(sx * thruster.x, thruster.y, sz * thruster.z)
+			c.add_child(mi)
 
 	# Hover glow underneath
 	if with_lights:
@@ -543,6 +581,15 @@ func _make_car(vertical_mat: Material, top_mat: Material, bottom_mat: Material,
 		c.add_child(under_light)
 
 	return c
+
+
+func _add_ring(parent: Node, mat: Material, scale: Vector3, pos: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _torus_mesh
+	mi.material_override = mat
+	mi.scale = scale
+	mi.position = pos
+	parent.add_child(mi)
 
 
 func _add_outline(parent: Node, size: Vector3,

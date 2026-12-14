@@ -22,8 +22,10 @@ colors and counts are easy to tweak via the constants at the top of the script:
 - **Cars**: boxy old-Volvo-sedan shape (low slab body + upright greenhouse cabin),
   black glossy paint, neon silhouette outlines, headlights and tail lights, and
   magnetic thruster glow discs where the wheels would have been
-- **Player car**: purple/blue silhouette, red tail lights, cyan thrusters; hovers just
-  above the road surface and a low, close arcade chase cam keeps it big in frame.
+- **Player car**: rounded VW Golf-hatchback shape (ellipsoid body + cabin hugged by
+  purple/blue neon rings), red tail lights, cyan thrusters; hovers just above the
+  road surface and a low, close arcade chase cam keeps it big in frame. The AI cars
+  keep the boxy Volvo-sedan look
   **Drivable**: W/S (or arrows) throttle and brake, A/D (or arrows) steer sideways
   across the lanes; hitting traffic briefly kills speed, so dodging matters
 - **AI cars**: 3 computer-controlled rivals with green, yellow and teal silhouettes
@@ -86,6 +88,8 @@ godot --path . --script res://tools/screenshot_tool.gd
 | `screenshots/level_1_2026-12-14_10-58-53.png` | 2026-12-14 10:58:53 | Level 1: drivable car with HUD timer/laps, checkpoint gates, control hints |
 | `screenshots/start_screen_2026-12-14_11-27-59.png` | 2026-12-14 11:27:59 | Start screen with title and button |
 | `screenshots/level_1_2026-12-14_11-28-02.png` | 2026-12-14 11:28:02 | Level 1: cars just above the road, low close arcade chase cam |
+| `screenshots/start_screen_2026-12-14_11-38-18.png` | 2026-12-14 11:38:18 | Start screen with title and button |
+| `screenshots/level_1_2026-12-14_11-38-22.png` | 2026-12-14 11:38:22 | Level 1: rounded Golf-hatchback player car with neon rings |
 
 ## Git structure
 
