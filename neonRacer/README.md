@@ -23,13 +23,18 @@ colors and counts are easy to tweak via the constants at the top of the script:
   black glossy paint, neon silhouette outlines, headlights and tail lights, and
   magnetic thruster glow discs where the wheels would have been
 - **Player car**: purple/blue silhouette, red tail lights, cyan thrusters; a close
-  chase camera keeps it big and low in frame
+  chase camera keeps it big and low in frame. **Drivable**: W/S (or arrows) throttle
+  and brake, A/D (or arrows) steer sideways across the lanes; hitting traffic briefly
+  kills speed, so dodging matters
 - **AI cars**: 3 computer-controlled rivals with green, yellow and teal silhouettes
   and matching thruster lights, racing in different lanes at different speeds
 - **Oncoming traffic**: 4 white-silhouette cars with amber thruster lights drive
   towards the player in the left 2 lanes
 - **Sky**: night-sky gradient, 350 stars on a dome, and a large moon
 - **Atmosphere**: fog, bloom/glow, filmic tonemapping
+- **Race rules**: 4 neon checkpoint gates (white start/finish gate, cyan checkpoints),
+  HUD with timer, lap counter and checkpoint progress; the level is complete after
+  **3 rounds**, showing a finish overlay with the final time
 - **ESC** returns to the start screen
 
 ## Project structure
@@ -77,6 +82,8 @@ godot --path . --script res://tools/screenshot_tool.gd
 | `screenshots/level_1_2026-12-14_10-36-15.png` | 2026-12-14 10:36:15 | Level 1: car reflections on the track, dashed lane dividers, solid center line |
 | `screenshots/start_screen_2026-12-14_10-42-15.png` | 2026-12-14 10:42:15 | Start screen with title and button |
 | `screenshots/level_1_2026-12-14_10-42-18.png` | 2026-12-14 10:42:18 | Level 1: opaque track, lane markings kept, reflections removed |
+| `screenshots/start_screen_2026-12-14_10-58-49.png` | 2026-12-14 10:58:49 | Start screen with title and button |
+| `screenshots/level_1_2026-12-14_10-58-53.png` | 2026-12-14 10:58:53 | Level 1: drivable car with HUD timer/laps, checkpoint gates, control hints |
 
 ## Git structure
 
@@ -88,8 +95,8 @@ godot --path . --script res://tools/screenshot_tool.gd
 
 ## Ideas for next steps
 
-- Drivable car with arcade controls (steer / throttle / hover)
-- Checkpoints, laps and a timer with HUD
 - Boost pads and obstacles
 - Sound and music
+- Crash/spin-out effect on contact instead of just slowdown
 - More track shapes (the oval is fully parameterized)
+- Best-time tracking across rounds

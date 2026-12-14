@@ -8,14 +8,39 @@ const SEGMENTS := 128
 const FENCE_STEPS := 48
 const LAMP_COUNT := 8
 
-const CAR_SPEED := 0.22        # radians of track parameter per second
-const PLAYER_LATERAL := 3.0    # player drives in the right inner lane
+const PLAYER_LATERAL := 3.0    # player starts in the right inner lane
 const OUTLINE_THICK := 0.06
+
+# Driving (track radians per second for forward speed)
+const SPEED_MIN := 0.08
+const SPEED_MAX := 0.40
+const ACCEL := 0.25
+const BRAKE := 0.50
+const DRAG := 0.12
+const LATERAL_SPEED := 14.0    # sideways units per second
+const LATERAL_LIMIT := 10.0    # stay inside the 4-lane surface
+const HIT_RADIUS := 3.2        # bump radius against traffic
+
+# Race rules
+const LAPS_TOTAL := 3
+const CHECKPOINTS := 4
 
 var camera: Camera3D
 var car: Node3D
 var car_t := 0.0
+var player_speed := 0.18
+var player_lateral := PLAYER_LATERAL
+var stumble := 0.0
+var race_time := 0.0
+var laps_done := 0
+var cp_now := 0
+var finished := false
 var ai_cars: Array = []  # each entry: {node, t, speed, lateral, dir}
+
+# HUD
+var hud_label: Label
+var hint_label: Label
+var end_label: Label
 
 var _box_mesh: BoxMesh
 var _cyl_mesh: CylinderMesh
@@ -37,9 +62,11 @@ func _ready() -> void:
 	_build_fences()
 	_build_overhead_lights()
 	_build_sky()
+	_build_checkpoints()
 	_build_car()
 	_build_ai_cars()
 	_setup_camera()
+	_build_hud()
 	_disable_shadows(self)
 
 
@@ -390,6 +417,24 @@ func _build_sky() -> void:
 	add_child(moon)
 
 
+# ---------- checkpoints: neon gates at the quadrant lines ----------
+
+func _build_checkpoints() -> void:
+	for i in range(CHECKPOINTS):
+		var t := float(i) / CHECKPOINTS * TAU
+		var p := _track_point(t)
+		var tan := _track_tangent(t)
+		var side := _side_vector(t)
+		var yaw := atan2(tan.x, tan.z)
+		# White gate on the start/finish line, cyan gates on the checkpoints
+		var mat := _neon_mat(Color(1.0, 1.0, 1.0), 3.0) if i == 0 \
+				else _neon_mat(Color(0.0, 0.9, 1.0), 3.0)
+		var off := TRACK_WIDTH * 0.5 + 0.6
+		_add_box(self, mat, Vector3(0.5, 6.0, 0.5), p + side * off + Vector3(0.0, 3.0, 0.0), yaw)
+		_add_box(self, mat, Vector3(0.5, 6.0, 0.5), p - side * off + Vector3(0.0, 3.0, 0.0), yaw)
+		_add_box(self, mat, Vector3(TRACK_WIDTH + 2.4, 0.4, 0.4), p + Vector3(0.0, 6.0, 0.0), yaw)
+
+
 # ---------- flying cars ----------
 
 func _build_car() -> void:
@@ -531,6 +576,45 @@ func _setup_camera() -> void:
 	camera.make_current()
 
 
+# ---------- HUD ----------
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+
+	hud_label = Label.new()
+	hud_label.add_theme_font_size_override("font_size", 28)
+	hud_label.add_theme_color_override("font_color", Color(0.8, 0.95, 1.0))
+	hud_label.position = Vector2(24.0, 16.0)
+	layer.add_child(hud_label)
+
+	hint_label = Label.new()
+	hint_label.add_theme_font_size_override("font_size", 16)
+	hint_label.add_theme_color_override("font_color", Color(0.7, 0.75, 0.9))
+	hint_label.position = Vector2(24.0,
+			get_viewport().get_visible_rect().size.y - 40.0)
+	hint_label.text = "W/S throttle & brake  ·  A/D steer  ·  dodge the traffic  ·  ESC menu"
+	layer.add_child(hint_label)
+
+	end_label = Label.new()
+	end_label.add_theme_font_size_override("font_size", 44)
+	end_label.add_theme_color_override("font_color", Color(0.0, 0.9, 1.0))
+	end_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	end_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	end_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	end_label.visible = false
+	layer.add_child(end_label)
+
+
+func _key(k: Key) -> bool:
+	return Input.is_physical_key_pressed(k)
+
+
+func _show_finish() -> void:
+	end_label.text = "LEVEL COMPLETE!\nTIME %.2f s\nPress ESC for the menu" % race_time
+	end_label.visible = true
+
+
 # ---------- per-frame: car flies the track, camera follows ----------
 
 func _process(delta: float) -> void:
@@ -540,14 +624,54 @@ func _process(delta: float) -> void:
 
 	var now := Time.get_ticks_msec() / 1000.0
 
-	car_t += delta * CAR_SPEED
+	var steer := 0.0
+	if not finished:
+		race_time += delta
+		# Throttle / brake / drag
+		var accel := -DRAG
+		if _key(KEY_W) or _key(KEY_UP):
+			accel += ACCEL
+		elif _key(KEY_S) or _key(KEY_DOWN):
+			accel -= BRAKE
+		player_speed += accel * delta
+		if stumble > 0.0:
+			stumble -= delta
+			player_speed = minf(player_speed, SPEED_MIN)
+		player_speed = clampf(player_speed, SPEED_MIN, SPEED_MAX)
+		# Steer sideways across the lanes
+		if _key(KEY_A) or _key(KEY_LEFT):
+			steer -= 1.0
+		if _key(KEY_D) or _key(KEY_RIGHT):
+			steer += 1.0
+		player_lateral = clampf(player_lateral + steer * LATERAL_SPEED * delta,
+				-LATERAL_LIMIT, LATERAL_LIMIT)
+		car_t += delta * player_speed
+		# Laps and checkpoints
+		laps_done = int(car_t / TAU)
+		cp_now = int(fmod(car_t, TAU) / (TAU / CHECKPOINTS))
+		if laps_done >= LAPS_TOTAL:
+			finished = true
+			_show_finish()
+	else:
+		# Coast to a stop after the finish
+		player_speed = maxf(player_speed - 0.3 * delta, 0.0)
+		car_t += delta * player_speed
+
 	var p := _track_point(car_t)
 	var tan := _track_tangent(car_t)
 	var side := _side_vector(car_t)
 	var hover := 5.5 + sin(now * 2.0) * 0.4
-	car.position = p + side * PLAYER_LATERAL + Vector3(0.0, hover, 0.0)
-	# Face travel direction (car's nose is -Z)
-	car.rotation = Vector3(0.0, atan2(tan.x, tan.z) + PI, 0.0)
+	car.position = p + side * player_lateral + Vector3(0.0, hover, 0.0)
+	# Face travel direction (car's nose is -Z), slight yaw while steering
+	car.rotation = Vector3(0.0, atan2(tan.x, tan.z) + PI + steer * 0.15, 0.0)
+
+	# Bump traffic: hitting a car briefly kills speed so dodging matters
+	if not finished and stumble <= 0.0:
+		for c in ai_cars:
+			var node: Node3D = c["node"]
+			if car.position.distance_to(node.position) < HIT_RADIUS:
+				stumble = 0.9
+				break
 
 	# AI cars and oncoming traffic loop the track in their own lane/speed/dir
 	for c in ai_cars:
@@ -564,3 +688,7 @@ func _process(delta: float) -> void:
 	var cam_pos := car.position - tan * 10.5 + Vector3(0.0, 5.0, 0.0)
 	camera.position = camera.position.lerp(cam_pos, 1.0 - exp(-4.0 * delta))
 	camera.look_at(car.position + Vector3(0.0, 2.4, 0.0), Vector3.UP)
+
+	# HUD
+	hud_label.text = "TIME %6.2f   LAP %d/%d   CP %d/%d" % [
+		race_time, mini(laps_done + 1, LAPS_TOTAL), LAPS_TOTAL, cp_now + 1, CHECKPOINTS]
