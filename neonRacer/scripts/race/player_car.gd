@@ -39,7 +39,7 @@ var drifting := false
 var drift_charge := 0.0
 var boost_timer := 0.0
 var nitro_timer := 0.0
-var nitro_count := 0
+var nitro_count := 1           # you start the race with one nitro charge
 
 var _steer := 0.0
 var _throttle := 0.0

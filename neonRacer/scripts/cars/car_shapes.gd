@@ -34,8 +34,7 @@ const HATCH := {
 	"wheel_z": 1.38, "thruster_x": 0.85,
 	"head": Vector2(-2.2, -1.8), "nose_y": -0.04, "stripe": true,
 	"pillars": [0.25], "cross": [-1.1, -0.35, 1.88, 2.12],
-	"tail": [Vector3(0.3, 0.4, 2.2), Vector3(0.8, 0.43, 2.18),
-		Vector3(0.88, 0.62, 2.11), Vector3(0.84, 0.85, 2.04)],
+	"tail": [Vector3(0.3, 0.4, 2.2), Vector3(0.8, 0.43, 2.18)],
 }
 
 # AI cars: Tesla Model S-style long, low fastback sedan. Smooth grille-less
