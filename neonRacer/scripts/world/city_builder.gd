@@ -1,0 +1,129 @@
+extends RefCounted
+# City detail props beside the track. The whole world is seeded per level, so
+# every level grows a stable, distinctive skyline of buildings, signs and street
+# furniture. Details attach to the road pieces ("level parts"): for each piece
+# the seed decides whether a detail appears and where it stands, so the same
+# level always looks the same while different levels differ.
+#
+# Each detail type gets its own RNG derived from the level seed (a salt per
+# type), so adding a new detail never shifts the ones already placed.
+# To add a detail: write a _build_* function and call it from build().
+#   CityBuilder.build(parent, track, seed)
+
+const Neon = preload("res://scripts/core/neon.gd")
+const TrackPath = preload("res://scripts/track/track_path.gd")
+
+const NEON_COLORS := [
+	Color(1.0, 0.12, 0.8),   # magenta
+	Color(0.0, 0.9, 1.0),    # cyan
+	Color(0.62, 0.2, 1.0),   # violet
+	Color(1.0, 0.6, 0.15),   # amber
+	Color(0.25, 1.0, 0.55),  # green
+]
+const WINDOW_COLOR := Color(1.0, 0.76, 0.42)
+
+
+static func build(parent: Node3D, track: TrackPath, seed: int) -> void:
+	var gy := track.bounds().position.y - 0.3
+	var spans := _piece_spans(track)
+	_build_buildings(parent, track, _rng(seed, 1), gy, spans)
+	# future details plug in here, e.g.:
+	#   _build_signs(parent, track, _rng(seed, 2), gy, spans)
+
+
+static func _rng(seed: int, salt: int) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = (seed ^ (salt * 0x9E3779B1)) & 0x7FFFFFFF
+	return rng
+
+
+static func _piece_spans(track: TrackPath) -> Array:
+	# [s0, s1] for every road piece long enough to carry a detail
+	var spans := []
+	var starts := track.piece_starts
+	for i in range(starts.size()):
+		var s0 := float(starts[i])
+		var s1 := float(starts[i + 1]) if i + 1 < starts.size() else track.length
+		if s1 - s0 >= 12.0:
+			spans.append([s0, s1])
+	return spans
+
+
+# --- detail: city buildings / skyline --------------------------------------
+static func _build_buildings(parent: Node3D, track: TrackPath,
+		rng: RandomNumberGenerator, gy: float, spans: Array) -> void:
+	var lines := {}
+	var box_mesh := BoxMesh.new()
+	box_mesh.size = Vector3.ONE
+	var body_mat := Neon.solid(Color(0.015, 0.015, 0.03), 0.7, 0.4)
+	var win_mat := Neon.mat(WINDOW_COLOR, 1.6)
+	for span in spans:
+		var s0: float = span[0]
+		var s1: float = span[1]
+		for side in [-1.0, 1.0]:
+			if rng.randf() > 0.42:
+				continue
+			_place_building(parent, track, rng, gy, s0, s1, side,
+					lines, box_mesh, body_mat, win_mat)
+	Neon.commit(parent, lines)
+
+
+static func _place_building(parent: Node3D, track: TrackPath,
+		rng: RandomNumberGenerator, gy: float, s0: float, s1: float, side: float,
+		lines: Dictionary, box_mesh: BoxMesh, body_mat: Material,
+		win_mat: Material) -> void:
+	var s := rng.randf_range(s0 + 5.0, s1 - 5.0)
+	var lateral := side * rng.randf_range(27.0, 46.0)
+	var w := rng.randf_range(9.0, 18.0)
+	var d := rng.randf_range(9.0, 16.0)
+	var h := rng.randf_range(12.0, 46.0)
+	var p := track.position(s, lateral)
+	var base := Vector3(p.x, gy, p.z)
+	var right := track.right(s)
+	var fwd := track.forward_flat(s)
+	var up := Vector3.UP
+	var colour: Color = NEON_COLORS[rng.randi_range(0, NEON_COLORS.size() - 1)]
+	var outline := Neon.mat(colour, 2.6)
+
+	# dark solid body so the building reads as a volume, not just a wireframe
+	var mi := MeshInstance3D.new()
+	mi.mesh = box_mesh
+	mi.material_override = body_mat
+	mi.scale = Vector3(w, h, d)
+	mi.position = base + up * (h * 0.5)
+	mi.rotation.y = track.yaw(s)
+	parent.add_child(mi)
+
+	var hx := w * 0.5
+	var hz := d * 0.5
+	var b0 := base + right * -hx + fwd * -hz
+	var b1 := base + right * hx + fwd * -hz
+	var b2 := base + right * hx + fwd * hz
+	var b3 := base + right * -hx + fwd * hz
+	var t0 := b0 + up * h
+	var t1 := b1 + up * h
+	var t2 := b2 + up * h
+	var t3 := b3 + up * h
+	Neon.poly(lines, outline, PackedVector3Array([b0, b1, b2, b3, b0]), 0.2)
+	Neon.poly(lines, outline, PackedVector3Array([t0, t1, t2, t3, t0]), 0.2)
+	Neon.segment(lines, outline, b0, t0, 0.2)
+	Neon.segment(lines, outline, b1, t1, 0.2)
+	Neon.segment(lines, outline, b2, t2, 0.2)
+	Neon.segment(lines, outline, b3, t3, 0.2)
+
+	# occasional lit floor bands (windows) up the road-facing faces
+	var floors := int(h / 8.0)
+	for f in range(1, floors + 1):
+		if rng.randf() < 0.5:
+			continue
+		var y := float(f) * 8.0
+		if y > h - 2.0:
+			continue
+		var o := up * y
+		Neon.poly(lines, win_mat, PackedVector3Array([
+			base + right * -hx + fwd * -hz + o,
+			base + right * hx + fwd * -hz + o,
+			base + right * hx + fwd * hz + o,
+			base + right * -hx + fwd * hz + o,
+			base + right * -hx + fwd * -hz + o,
+		]), 0.09)

@@ -10,6 +10,7 @@ const RoadBuilder = preload("res://scripts/track/road_builder.gd")
 const RoadsideBuilder = preload("res://scripts/track/roadside_builder.gd")
 const GatesBuilder = preload("res://scripts/track/gates_builder.gd")
 const EnvironmentBuilder = preload("res://scripts/world/environment_builder.gd")
+const CityBuilder = preload("res://scripts/world/city_builder.gd")
 const GameSettings = preload("res://scripts/core/game_settings.gd")
 const LevelRecords = preload("res://scripts/core/level_records.gd")
 const PlayerCar = preload("res://scripts/race/player_car.gd")
@@ -62,10 +63,22 @@ func _ready() -> void:
 	_sky = EnvironmentBuilder.build(self, track)
 	RoadBuilder.build(self, track, EnvironmentBuilder.ground_y(track))
 	RoadsideBuilder.build(self, track, float(level["lamp_spacing"]))
+	CityBuilder.build(self, track, _level_seed(level))
 	GatesBuilder.build(self, track, start_s, checkpoint_s, finish_s)
 	_spawn_cars()
 	_disable_shadows(self)
 	hud.show_message(level["name"].to_upper() + "\n3", Color(0.0, 0.9, 1.0))
+
+
+func _level_seed(level: Dictionary) -> int:
+	# A stable seed per level so its city layout is deterministic. Levels may set
+	# an explicit "seed"; otherwise derive one from the level name (FNV-1a).
+	if level.has("seed"):
+		return int(level["seed"])
+	var h := 2166136261
+	for b in String(level["name"]).to_utf8_buffer():
+		h = ((h ^ b) * 16777619) & 0xFFFFFFFF
+	return h
 
 
 func _spawn_cars() -> void:
