@@ -1,0 +1,221 @@
+{
+	"name": "Neon Valley 3",
+	"start_s": 40,
+	"runoff": 90,
+	"checkpoints": [
+		0.25,
+		0.5,
+		0.75
+	],
+	"pieces": [
+		{
+			"piece": "straight",
+			"length": 36
+		},
+		{
+			"piece": "light_left"
+		},
+		{
+			"piece": "hill_up"
+		},
+		{
+			"piece": "hill_down"
+		},
+		{
+			"piece": "sharp_right"
+		},
+		{
+			"piece": "straight",
+			"length": 33
+		},
+		{
+			"piece": "light_left"
+		},
+		{
+			"piece": "hill_up"
+		},
+		{
+			"piece": "hill_down"
+		},
+		{
+			"piece": "sharp_right"
+		},
+		{
+			"piece": "straight",
+			"length": 29
+		},
+		{
+			"piece": "sharp_left"
+		},
+		{
+			"piece": "straight",
+			"length": 36
+		},
+		{
+			"piece": "light_left"
+		},
+		{
+			"piece": "straight",
+			"length": 36
+		},
+		{
+			"piece": "sharp_right"
+		},
+		{
+			"piece": "hill_up"
+		},
+		{
+			"piece": "hill_down"
+		},
+		{
+			"piece": "light_right"
+		},
+		{
+			"piece": "hill_up"
+		},
+		{
+			"piece": "hill_down"
+		},
+		{
+			"piece": "sharp_left"
+		},
+		{
+			"piece": "straight",
+			"length": 36
+		},
+		{
+			"piece": "sharp_right"
+		},
+		{
+			"piece": "hill_up"
+		},
+		{
+			"piece": "hill_down"
+		},
+		{
+			"piece": "sharp_left"
+		},
+		{
+			"piece": "straight",
+			"length": 36
+		},
+		{
+			"piece": "sharp_right"
+		},
+		{
+			"piece": "straight",
+			"length": 36
+		},
+		{
+			"piece": "light_left"
+		},
+		{
+			"piece": "straight",
+			"length": 36
+		},
+		{
+			"piece": "sharp_right"
+		},
+		{
+			"piece": "straight",
+			"length": 26
+		},
+		{
+			"piece": "light_left"
+		},
+		{
+			"piece": "light_right"
+		},
+		{
+			"piece": "straight",
+			"length": 40
+		}
+	],
+	"player": {
+		"s": 18,
+		"lane": 3
+	},
+	"rivals": [
+		{
+			"s": 34,
+			"lane": 9,
+			"speed": 42,
+			"color": "#40ff59"
+		},
+		{
+			"s": 32,
+			"lane": 9,
+			"speed": 41,
+			"color": "#ffd91a"
+		},
+		{
+			"s": 30,
+			"lane": 3,
+			"speed": 40,
+			"color": "#00d9cc"
+		},
+		{
+			"s": 28,
+			"lane": 9,
+			"speed": 39,
+			"color": "#ff4fa3"
+		},
+		{
+			"s": 26,
+			"lane": 9,
+			"speed": 44,
+			"color": "#b06bff"
+		}
+	],
+	"traffic": [
+		{
+			"at": 0.14,
+			"lane": -9,
+			"speed": 20
+		},
+		{
+			"at": 0.29,
+			"lane": -3,
+			"speed": 23
+		},
+		{
+			"at": 0.43,
+			"lane": -3,
+			"speed": 23
+		},
+		{
+			"at": 0.57,
+			"lane": -9,
+			"speed": 22
+		},
+		{
+			"at": 0.71,
+			"lane": -3,
+			"speed": 26
+		},
+		{
+			"at": 0.86,
+			"lane": -3,
+			"speed": 27
+		}
+	],
+	"nitro": [
+		{
+			"at": 0.15,
+			"lane": 9
+		},
+		{
+			"at": 0.45,
+			"lane": -3
+		},
+		{
+			"at": 0.75,
+			"lane": -9
+		},
+		{
+			"at": 0.9,
+			"lane": 3
+		}
+	],
+	"lamp_spacing": 110
+}

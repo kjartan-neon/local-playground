@@ -11,6 +11,7 @@ const RoadsideBuilder = preload("res://scripts/track/roadside_builder.gd")
 const GatesBuilder = preload("res://scripts/track/gates_builder.gd")
 const EnvironmentBuilder = preload("res://scripts/world/environment_builder.gd")
 const GameSettings = preload("res://scripts/core/game_settings.gd")
+const LevelRecords = preload("res://scripts/core/level_records.gd")
 const PlayerCar = preload("res://scripts/race/player_car.gd")
 const AiTraffic = preload("res://scripts/race/ai_traffic.gd")
 const Nitro = preload("res://scripts/race/nitro.gd")
@@ -18,7 +19,7 @@ const ChaseCamera = preload("res://scripts/race/chase_camera.gd")
 const Hud = preload("res://scripts/race/hud.gd")
 
 const COUNTDOWN := 3.0
-const START_MENU := "res://scenes/start_screen.tscn"
+const START_MENU := "res://scenes/level_select.tscn"
 
 @export_file("*.json") var level_file := "res://levels/level_1.json"
 
@@ -46,6 +47,9 @@ var _time := 0.0               # wall time since the level loaded (animations)
 
 func _ready() -> void:
 	GameSettings.ensure_input_actions()
+	if GameSettings.selected_level != "":  # set by the level select screen
+		level_file = GameSettings.selected_level
+		GameSettings.selected_level = ""
 	level = LevelData.load_level(level_file)
 	var pieces: Array = level["pieces"].duplicate()
 	pieces.append({"piece": "straight", "length": level["runoff"]})  # run-off after the finish
@@ -160,6 +164,7 @@ func _update_progress() -> void:
 		state = State.FINISHED
 		finish_time = race_time
 		var pos := traffic.place_count(player, finish_time)
+		LevelRecords.record(level_file, finish_time, pos)  # save best time / placement
 		var suffix: String = ["ST", "ND", "RD"][pos - 1] if pos <= 3 else "TH"
 		hud.show_message("FINISHED %d%s!\nTIME %s\n%s for the menu" % [
 			pos, suffix, Hud.format_time(race_time), hud.menu_hint()], Color(1.0, 0.3, 0.85))

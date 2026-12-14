@@ -1,10 +1,16 @@
 extends SceneTree
-# Screenshot tool: renders the start screen and level 1, saving timestamped
-# PNGs into res://screenshots/. Run with:
-#   DISPLAY=:0 godot --path . --script res://tools/screenshot_tool.gd
+# Screenshot tool: renders the start screen, the level select screen and a race
+# level, saving timestamped PNGs into res://screenshots/.
+# Run with:  DISPLAY=:0 godot --path . --script res://tools/screenshot_tool.gd
+
+const GameSettings = preload("res://scripts/core/game_settings.gd")
 
 const WAIT_FRAMES_MENU := 60
+const WAIT_FRAMES_SELECT := 40
 const WAIT_FRAMES_LEVEL := 200
+
+# Which level the race phase drives (picked on the level select screen).
+const SCREENSHOT_LEVEL := "res://levels/level_10.json"
 
 var phase := 0
 var frames := 0
@@ -19,25 +25,38 @@ func _initialize() -> void:
 func _process(_delta: float) -> bool:
 	frames += 1
 	match phase:
-		0:
+		0:  # intro / start screen
 			if scene == null:
 				scene = load("res://scenes/start_screen.tscn").instantiate()
 				root.add_child(scene)
 			elif frames >= WAIT_FRAMES_MENU:
 				_capture("start_screen")
-				root.remove_child(scene)
-				scene.queue_free()
-				scene = null
-				phase = 1
-				frames = 0
-		1:
+				_advance()
+		1:  # level select screen
 			if scene == null:
-				scene = load("res://scenes/level_1.tscn").instantiate()
+				scene = load("res://scenes/level_select.tscn").instantiate()
+				root.add_child(scene)
+			elif frames >= WAIT_FRAMES_SELECT:
+				_capture("level_select")
+				_advance()
+		2:  # a race level
+			if scene == null:
+				# Drive the generic race scene at the chosen level.
+				GameSettings.selected_level = SCREENSHOT_LEVEL
+				scene = load("res://scenes/race.tscn").instantiate()
 				root.add_child(scene)
 			elif frames >= WAIT_FRAMES_LEVEL:
-				_capture("level_1")
+				_capture("level_10")
 				quit()
 	return false
+
+
+func _advance() -> void:
+	root.remove_child(scene)
+	scene.queue_free()
+	scene = null
+	phase += 1
+	frames = 0
 
 
 func _capture(name: String) -> void:

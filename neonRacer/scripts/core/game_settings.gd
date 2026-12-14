@@ -10,6 +10,9 @@ extends RefCounted
 # true on desktop because the project emulates touch from the mouse.)
 static var mobile_mode: bool = OS.has_feature("mobile")
 
+# Level picked on the level select screen; the race scene consumes it once.
+static var selected_level: String = ""
+
 # Every gameplay input is a named action, so the keyboard and the touch
 # controls drive the exact same code paths.
 const ACTIONS := {

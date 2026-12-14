@@ -1,0 +1,321 @@
+{
+	"name": "Neon Valley 6",
+	"start_s": 40,
+	"runoff": 90,
+	"checkpoints": [
+		0.25,
+		0.5,
+		0.75
+	],
+	"pieces": [
+		{
+			"piece": "straight",
+			"length": 103
+		},
+		{
+			"piece": "light_right"
+		},
+		{
+			"piece": "straight",
+			"length": 80
+		},
+		{
+			"piece": "sharp_left"
+		},
+		{
+			"piece": "straight",
+			"length": 80
+		},
+		{
+			"piece": "light_right"
+		},
+		{
+			"piece": "straight",
+			"length": 92
+		},
+		{
+			"piece": "sharp_left"
+		},
+		{
+			"piece": "straight",
+			"length": 103
+		},
+		{
+			"piece": "sharp_right"
+		},
+		{
+			"piece": "straight",
+			"length": 92
+		},
+		{
+			"piece": "sharp_left"
+		},
+		{
+			"piece": "hill_up"
+		},
+		{
+			"piece": "hill_down"
+		},
+		{
+			"piece": "sharp_left"
+		},
+		{
+			"piece": "straight",
+			"length": 80
+		},
+		{
+			"piece": "light_right"
+		},
+		{
+			"piece": "straight",
+			"length": 92
+		},
+		{
+			"piece": "sharp_left"
+		},
+		{
+			"piece": "hill_up"
+		},
+		{
+			"piece": "hill_down"
+		},
+		{
+			"piece": "light_right"
+		},
+		{
+			"piece": "hill_up"
+		},
+		{
+			"piece": "hill_down"
+		},
+		{
+			"piece": "sharp_left"
+		},
+		{
+			"piece": "hill_up"
+		},
+		{
+			"piece": "hill_down"
+		},
+		{
+			"piece": "light_right"
+		},
+		{
+			"piece": "straight",
+			"length": 103
+		},
+		{
+			"piece": "light_left"
+		},
+		{
+			"piece": "straight",
+			"length": 103
+		},
+		{
+			"piece": "light_right"
+		},
+		{
+			"piece": "straight",
+			"length": 92
+		},
+		{
+			"piece": "sharp_left"
+		},
+		{
+			"piece": "straight",
+			"length": 80
+		},
+		{
+			"piece": "light_left"
+		},
+		{
+			"piece": "straight",
+			"length": 103
+		},
+		{
+			"piece": "sharp_right"
+		},
+		{
+			"piece": "hill_up"
+		},
+		{
+			"piece": "hill_down"
+		},
+		{
+			"piece": "sharp_left"
+		},
+		{
+			"piece": "hill_up"
+		},
+		{
+			"piece": "hill_down"
+		},
+		{
+			"piece": "sharp_right"
+		},
+		{
+			"piece": "straight",
+			"length": 103
+		},
+		{
+			"piece": "light_right"
+		},
+		{
+			"piece": "straight",
+			"length": 92
+		},
+		{
+			"piece": "sharp_left"
+		},
+		{
+			"piece": "hill_up"
+		},
+		{
+			"piece": "hill_down"
+		},
+		{
+			"piece": "light_right"
+		},
+		{
+			"piece": "straight",
+			"length": 80
+		},
+		{
+			"piece": "sharp_left"
+		},
+		{
+			"piece": "straight",
+			"length": 92
+		},
+		{
+			"piece": "light_left"
+		},
+		{
+			"piece": "light_right"
+		},
+		{
+			"piece": "straight",
+			"length": 138
+		}
+	],
+	"player": {
+		"s": 18,
+		"lane": 3
+	},
+	"rivals": [
+		{
+			"s": 34,
+			"lane": 3,
+			"speed": 46,
+			"color": "#40ff59"
+		},
+		{
+			"s": 32,
+			"lane": 9,
+			"speed": 42,
+			"color": "#ffd91a"
+		},
+		{
+			"s": 30,
+			"lane": 3,
+			"speed": 47,
+			"color": "#00d9cc"
+		},
+		{
+			"s": 28,
+			"lane": 9,
+			"speed": 47,
+			"color": "#ff4fa3"
+		},
+		{
+			"s": 26,
+			"lane": 9,
+			"speed": 42,
+			"color": "#b06bff"
+		},
+		{
+			"s": 24,
+			"lane": 3,
+			"speed": 44,
+			"color": "#ff7a2f"
+		},
+		{
+			"s": 22,
+			"lane": 3,
+			"speed": 42,
+			"color": "#7dff3f"
+		},
+		{
+			"s": 20,
+			"lane": 3,
+			"speed": 46,
+			"color": "#ff2e63"
+		}
+	],
+	"traffic": [
+		{
+			"at": 0.1,
+			"lane": -9,
+			"speed": 28
+		},
+		{
+			"at": 0.2,
+			"lane": -9,
+			"speed": 20
+		},
+		{
+			"at": 0.3,
+			"lane": -9,
+			"speed": 25
+		},
+		{
+			"at": 0.4,
+			"lane": -3,
+			"speed": 27
+		},
+		{
+			"at": 0.5,
+			"lane": -3,
+			"speed": 25
+		},
+		{
+			"at": 0.6,
+			"lane": -9,
+			"speed": 26
+		},
+		{
+			"at": 0.7,
+			"lane": -3,
+			"speed": 26
+		},
+		{
+			"at": 0.8,
+			"lane": -9,
+			"speed": 26
+		},
+		{
+			"at": 0.9,
+			"lane": -3,
+			"speed": 28
+		}
+	],
+	"nitro": [
+		{
+			"at": 0.15,
+			"lane": 9
+		},
+		{
+			"at": 0.45,
+			"lane": -3
+		},
+		{
+			"at": 0.75,
+			"lane": -9
+		},
+		{
+			"at": 0.9,
+			"lane": 3
+		}
+	],
+	"lamp_spacing": 110
+}
