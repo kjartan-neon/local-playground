@@ -30,8 +30,9 @@ static func build(parent: Node3D, track: TrackPath, seed: int) -> void:
 	_build_billboards(parent, track, _rng(seed, 2), gy, spans)
 	_build_chevrons(parent, track, _rng(seed, 3), gy, spans)
 	_build_street_furniture(parent, track, _rng(seed, 4), gy, spans)
+	_build_power_cables(parent, track, _rng(seed, 5))
 	# future details plug in here, e.g.:
-	#   _build_signs(parent, track, _rng(seed, 5), gy, spans)
+	#   _build_signs(parent, track, _rng(seed, 6), gy, spans)
 
 
 static func _rng(seed: int, salt: int) -> RandomNumberGenerator:
@@ -50,6 +51,45 @@ static func _piece_spans(track: TrackPath) -> Array:
 		if s1 - s0 >= 12.0:
 			spans.append([s0, s1])
 	return spans
+
+
+# --- detail: overhead power cables spanning the road -----------------------
+static func _build_power_cables(parent: Node3D, track: TrackPath,
+		rng: RandomNumberGenerator) -> void:
+	var lines := {}
+	var pole_mat := Neon.solid(Color(0.05, 0.05, 0.09), 0.7, 0.35)
+	var cable_mat := Neon.mat(Color(0.5, 0.62, 0.9), 1.3)
+	var s := 45.0
+	while s < track.length - 25.0:
+		if rng.randf() < 0.75:
+			_place_cable_span(parent, track, rng, s, lines, pole_mat, cable_mat)
+		s += rng.randf_range(48.0, 85.0)
+	Neon.commit(parent, lines)
+
+
+static func _place_cable_span(parent: Node3D, track: TrackPath, rng: RandomNumberGenerator,
+		s: float, lines: Dictionary, pole_mat: Material, cable_mat: Material) -> void:
+	var pole_h := rng.randf_range(9.0, 12.5)
+	var lb := track.position(s, -14.0)
+	var rb := track.position(s, 14.0)
+	var lt := Vector3(lb.x, lb.y + pole_h, lb.z)
+	var rt := Vector3(rb.x, rb.y + pole_h, rb.z)
+	Neon.segment(lines, pole_mat, lb, lt, 0.35)
+	Neon.segment(lines, pole_mat, rb, rt, 0.35)
+	var n := rng.randi_range(1, 2)
+	for c in range(n):
+		var sag := rng.randf_range(1.6, 3.2) - float(c) * 0.4
+		var pts := PackedVector3Array()
+		var steps := 12
+		for i in range(steps + 1):
+			var t := float(i) / steps
+			var p := lt.lerp(rt, t)
+			p.y -= sag * 4.0 * t * (1.0 - t)
+			pts.append(p)
+		Neon.poly(lines, cable_mat, pts, 0.09)
+		# glowing insulators where the cable meets each pole
+		Neon.segment(lines, cable_mat, lt, lt + Vector3(0.0, 0.5, 0.0), 0.16)
+		Neon.segment(lines, cable_mat, rt, rt + Vector3(0.0, 0.5, 0.0), 0.16)
 
 
 # --- detail: roadside street furniture (barriers, cones, barrels) ----------
