@@ -9,17 +9,20 @@ const NatureScript := preload("res://scripts/nature.gd")
 const PickupScript := preload("res://scripts/pickup.gd")
 const PlatformMoverScript := preload("res://scripts/platform_mover.gd")
 
+# Deliberately mid-to-dark tones: bright pastel albedos blow out to white
+# under the sky light, which washed every island out. These read as their
+# intended hues instead.
 const PALETTES: Array[Color] = [
-	Color(0.45, 0.78, 0.32),  # 1: meadow green
-	Color(0.62, 0.72, 0.55),  # 2: ridge stone
-	Color(0.93, 0.83, 0.55),  # 3: sunny sand
-	Color(0.95, 0.55, 0.50),  # 4: coral
-	Color(0.35, 0.62, 0.42),  # 5: moss
-	Color(0.96, 0.72, 0.45),  # 6: sunset
-	Color(0.72, 0.86, 0.92),  # 7: foam
-	Color(0.62, 0.66, 0.92),  # 8: starlit sky
-	Color(0.42, 0.76, 0.82),  # 9: wavy teal
-	Color(0.95, 0.95, 1.00),  # 10: cloud white
+	Color(0.32, 0.62, 0.24),  # 1: meadow green
+	Color(0.48, 0.56, 0.42),  # 2: ridge stone
+	Color(0.82, 0.66, 0.38),  # 3: sunny sand
+	Color(0.80, 0.42, 0.38),  # 4: coral
+	Color(0.28, 0.54, 0.36),  # 5: moss
+	Color(0.86, 0.58, 0.32),  # 6: sunset
+	Color(0.58, 0.74, 0.82),  # 7: foam
+	Color(0.50, 0.54, 0.82),  # 8: starlit sky
+	Color(0.32, 0.62, 0.70),  # 9: wavy teal
+	Color(0.82, 0.82, 0.90),  # 10: cloud white
 ]
 
 static func build(level_index: int, world: Node3D, game: Node) -> Dictionary:
@@ -326,15 +329,16 @@ static func _build_procedural(level_index: int, world: Node3D) -> Dictionary:
 	var platform_count := 9 + (level_index - 2) / 2
 	var veg_count := clampi(6 + (level_index - 2) / 3, 6, 9)
 
-	# A winding path of islands heading -Z, gently climbing. Gaps stay well
-	# inside the radish's hop range (speed 7, jump 10 → ~5.8 m of air time),
-	# and platforms stay generous so the climb is cozy, not precision.
+	# A winding path of islands heading -Z, gently climbing. The zig-zag is wide
+	# (like the handcrafted levels 1-2) so the archipelago feels spread out and
+	# varied. Islands are generous, so edge-to-edge gaps stay well inside the
+	# radish's hop range (speed 7, jump 10 → ~5.8 m, plus an air-jump and glide).
 	var pos := Vector3(0, 0, 10 + level_index)
 	var spots: Array[Vector3] = [pos]
 	var side_sign := 1.0 if rng.randf() < 0.5 else -1.0
 	for i in platform_count - 1:
 		var dz := -(4.6 + rng.randf() * 1.1)
-		var dx := rng.randf_range(0.8, 2.0) * side_sign
+		var dx := rng.randf_range(2.4, 4.0) * side_sign
 		side_sign = -side_sign
 		pos += Vector3(dx, rng.randf_range(0.3, 0.75), dz)
 		spots.append(pos)

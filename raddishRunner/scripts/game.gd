@@ -287,14 +287,17 @@ func _new_world() -> Node3D:
 	var env := Environment.new()
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.35, 0.65, 1.0)
-	sky_mat.sky_horizon_color = Color(0.78, 0.92, 1.0)
-	sky_mat.ground_horizon_color = Color(0.45, 0.68, 0.85)
+	# Deeper, more saturated sky — a pale near-white horizon was washing the
+	# whole scene out.
+	sky_mat.sky_top_color = Color(0.24, 0.48, 0.92)
+	sky_mat.sky_horizon_color = Color(0.55, 0.75, 0.96)
+	sky_mat.ground_horizon_color = Color(0.30, 0.50, 0.70)
 	sky.sky_material = sky_mat
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 1.1
+	# Less ambient fill = more contrast and colour instead of a flat wash.
+	env.ambient_light_energy = 0.5
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 
 	var we := WorldEnvironment.new()
@@ -304,7 +307,8 @@ func _new_world() -> Node3D:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -35, 0)
 	sun.shadow_enabled = true
-	sun.light_energy = 1.2
+	# Calmer key light — 1.2 was blowing out the colours.
+	sun.light_energy = 0.8
 	w.add_child(sun)
 
 	# The big blue ocean far below the islands. Two layers with a slow bob
@@ -323,8 +327,10 @@ func _make_ocean_plane(color: Color, y: float, size: float) -> MeshInstance3D:
 	m.mesh = plane
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
-	mat.roughness = 0.25
-	mat.metallic = 0.15
+	# Matte-ish water: a glossy ocean mirror-reflects the bright sky and reads
+	# as pale cyan even with a dark albedo.
+	mat.roughness = 0.6
+	mat.metallic = 0.0
 	m.material_override = mat
 	m.position = Vector3(0, y, 0)
 	return m
