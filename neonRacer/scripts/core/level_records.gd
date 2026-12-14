@@ -7,6 +7,8 @@ extends RefCounted
 # time (lowest) and best placement (1st = best) are kept.
 
 const SAVE_PATH := "user://level_records.json"
+# User-made levels live in their own folder, separate from the built-in ones.
+const USER_LEVELS_DIR := "user://your_levels"
 
 
 static func _key(path: String) -> String:
@@ -57,6 +59,22 @@ static func level_paths() -> Array:
 				paths.append("res://levels/" + file)
 	paths.sort_custom(func(a: String, b: String) -> bool:
 		return _number(a) < _number(b))
+	return paths
+
+
+static func ensure_user_dir() -> void:
+	DirAccess.make_dir_recursive_absolute(USER_LEVELS_DIR)
+
+
+# All user-made levels under user://your_levels/, sorted by file name.
+static func user_level_paths() -> Array:
+	var dir := DirAccess.open(USER_LEVELS_DIR)
+	var paths: Array = []
+	if dir:
+		for file in dir.get_files():
+			if file.ends_with(".json") and not file.begins_with("."):
+				paths.append(USER_LEVELS_DIR + "/" + file)
+	paths.sort()
 	return paths
 
 

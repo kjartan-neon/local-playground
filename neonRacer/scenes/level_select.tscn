@@ -52,3 +52,16 @@ size_flags_horizontal = 4
 size_flags_vertical = 3
 theme_override_constants/separation = 14
 alignment = 1
+
+[node name="Bottom" type="HBoxContainer" parent="Content"]
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="CreateButton" type="Button" parent="Content/Bottom"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 56)
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+theme_override_colors/font_color = Color(0, 1, 0.9, 1)
+text = "+  CREATE LEVEL"
