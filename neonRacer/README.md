@@ -17,11 +17,13 @@ colors and counts are easy to tweak via the constants at the top of the script:
   neon edge strips (magenta outside, cyan inside) and dashed center-line markers
 - **Fences**: posts with double rails on both sides, topped with matching neon strips
 - **Overhead lights**: 8 lamp posts with glowing lamp heads and spotlights over the track
-- **Player car**: black glossy body wrapped in a thin purple/blue neon silhouette
-  outline, red tail lights with glow and a cyan hover glow underneath; it bobs while
-  flying, auto-loops the track, and a chase camera follows it
-- **AI cars**: 3 computer-controlled rivals with green, yellow and teal neon
-  silhouettes, racing in different lanes at different speeds
+- **Cars**: boxy old-Volvo-sedan shape (low slab body + upright greenhouse cabin),
+  black glossy paint, neon silhouette outlines, headlights and tail lights, and
+  magnetic thruster glow discs where the wheels would have been
+- **Player car**: purple/blue silhouette, red tail lights, cyan thrusters; a close
+  chase camera keeps it big and low in frame
+- **AI cars**: 3 computer-controlled rivals with green, yellow and teal silhouettes
+  and matching thruster lights, racing in different lanes at different speeds
 - **Sky**: night-sky gradient, 350 stars on a dome, and a large moon
 - **Atmosphere**: fog, bloom/glow, filmic tonemapping
 - **ESC** returns to the start screen
@@ -63,6 +65,8 @@ godot --path . --script res://tools/screenshot_tool.gd
 |------|----------|-------|
 | `screenshots/start_screen_2026-12-14_10-11-26.png` | 2026-12-14 10:11:26 | Start screen with title and button |
 | `screenshots/level_1_2026-12-14_10-11-30.png` | 2026-12-14 10:11:30 | Level 1: player car purple/blue silhouette, green/yellow/teal AI cars, track, lamps, stars |
+| `screenshots/start_screen_2026-12-14_10-17-06.png` | 2026-12-14 10:17:06 | Start screen with title and button |
+| `screenshots/level_1_2026-12-14_10-17-09.png` | 2026-12-14 10:17:09 | Level 1: Volvo-sedan cars with magnetic thruster lights, close chase cam, AI rivals ahead |
 
 ## Git structure
 

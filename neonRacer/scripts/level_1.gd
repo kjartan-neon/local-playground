@@ -17,10 +17,16 @@ var car_t := 0.0
 var ai_cars: Array = []  # each entry: {node, t, speed, lateral}
 
 var _box_mesh: BoxMesh
+var _cyl_mesh: CylinderMesh
 
 
 func _ready() -> void:
 	_box_mesh = BoxMesh.new() # unit cube, scaled per instance
+	_cyl_mesh = CylinderMesh.new()
+	_cyl_mesh.top_radius = 0.4
+	_cyl_mesh.bottom_radius = 0.4
+	_cyl_mesh.height = 0.12
+	_cyl_mesh.radial_segments = 16
 	_setup_environment()
 	_build_ground()
 	_build_track()
@@ -382,25 +388,35 @@ func _make_car(vertical_mat: Material, top_mat: Material, bottom_mat: Material,
 		tail_color: Color, glow_color: Color) -> Node3D:
 	var c := Node3D.new()
 
+	# Boxy old-Volvo-sedan body: low slab plus an upright greenhouse on top
 	var body_mat := StandardMaterial3D.new()
 	body_mat.albedo_color = Color(0.01, 0.01, 0.015)
 	body_mat.metallic = 0.9
 	body_mat.roughness = 0.18
-	_add_box(c, body_mat, Vector3(2.2, 0.55, 4.6), Vector3.ZERO)
+	var body_size := Vector3(2.2, 0.75, 4.6)
+	_add_box(c, body_mat, body_size, Vector3.ZERO)
 
-	var canopy_mat := StandardMaterial3D.new()
-	canopy_mat.albedo_color = Color(0.02, 0.04, 0.08)
-	canopy_mat.metallic = 1.0
-	canopy_mat.roughness = 0.05
-	_add_box(c, canopy_mat, Vector3(1.5, 0.45, 2.0), Vector3(0.0, 0.45, -0.3))
+	var cabin_mat := StandardMaterial3D.new()
+	cabin_mat.albedo_color = Color(0.02, 0.04, 0.08)
+	cabin_mat.metallic = 1.0
+	cabin_mat.roughness = 0.05
+	var cabin_size := Vector3(1.95, 0.7, 2.3)
+	var cabin_center := Vector3(0.0, body_size.y * 0.5 + cabin_size.y * 0.5, 0.15)
+	_add_box(c, cabin_mat, cabin_size, cabin_center)
 
 	# Thin neon silhouette outline so the car stays visible on the track
-	_add_outline(c, Vector3(2.2, 0.55, 4.6), vertical_mat, top_mat, bottom_mat)
+	_add_outline(c, body_size, vertical_mat, top_mat, bottom_mat)
+	_add_outline(c, cabin_size, vertical_mat, top_mat, bottom_mat, cabin_center)
+
+	# White headlights at the front (-Z)
+	var head_mat := _neon_mat(Color(0.9, 0.95, 1.0), 6.0)
+	_add_box(c, head_mat, Vector3(0.5, 0.15, 0.1), Vector3(-0.7, 0.15, -2.32))
+	_add_box(c, head_mat, Vector3(0.5, 0.15, 0.1), Vector3(0.7, 0.15, -2.32))
 
 	# Neon tail lights (rear is +Z since the car flies along its -Z axis)
 	var tail_mat := _neon_mat(tail_color, 10.0)
-	_add_box(c, tail_mat, Vector3(0.55, 0.18, 0.12), Vector3(-0.7, 0.05, 2.32))
-	_add_box(c, tail_mat, Vector3(0.55, 0.18, 0.12), Vector3(0.7, 0.05, 2.32))
+	_add_box(c, tail_mat, Vector3(0.55, 0.18, 0.12), Vector3(-0.7, 0.15, 2.32))
+	_add_box(c, tail_mat, Vector3(0.55, 0.18, 0.12), Vector3(0.7, 0.15, 2.32))
 	var tail_light := OmniLight3D.new()
 	tail_light.position = Vector3(0.0, 0.2, 2.9)
 	tail_light.light_color = tail_color
@@ -408,11 +424,22 @@ func _make_car(vertical_mat: Material, top_mat: Material, bottom_mat: Material,
 	tail_light.omni_range = 9.0
 	c.add_child(tail_light)
 
+	# Magnetic thruster lights where the wheels would have been:
+	# glowing discs under the four corners
+	var thruster_mat := _neon_mat(glow_color, 6.0)
+	for pos in [
+			Vector3(-1.0, -0.45, -1.45), Vector3(1.0, -0.45, -1.45),
+			Vector3(-1.0, -0.45, 1.45), Vector3(1.0, -0.45, 1.45),
+		]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _cyl_mesh
+		mi.material_override = thruster_mat
+		mi.position = pos
+		c.add_child(mi)
+
 	# Hover glow underneath
-	var under_mat := _neon_mat(glow_color, 3.0)
-	_add_box(c, under_mat, Vector3(1.8, 0.06, 3.6), Vector3(0.0, -0.3, 0.0))
 	var under_light := OmniLight3D.new()
-	under_light.position = Vector3(0.0, -0.7, 0.0)
+	under_light.position = Vector3(0.0, -0.8, 0.0)
 	under_light.light_color = glow_color
 	under_light.light_energy = 4.0
 	under_light.omni_range = 10.0
@@ -422,7 +449,8 @@ func _make_car(vertical_mat: Material, top_mat: Material, bottom_mat: Material,
 
 
 func _add_outline(parent: Node, size: Vector3,
-		vertical_mat: Material, top_mat: Material, bottom_mat: Material) -> void:
+		vertical_mat: Material, top_mat: Material, bottom_mat: Material,
+		center: Vector3 = Vector3.ZERO) -> void:
 	var hw := size.x * 0.5
 	var hh := size.y * 0.5
 	var hd := size.z * 0.5
@@ -430,17 +458,17 @@ func _add_outline(parent: Node, size: Vector3,
 	# 4 vertical edges
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
-			_add_box(parent, vertical_mat, Vector3(t, size.y, t), Vector3(sx * hw, 0.0, sz * hd))
+			_add_box(parent, vertical_mat, Vector3(t, size.y, t), center + Vector3(sx * hw, 0.0, sz * hd))
 	# Top ring (2 along x, 2 along z)
-	_add_box(parent, top_mat, Vector3(size.x, t, t), Vector3(0.0, hh, -hd))
-	_add_box(parent, top_mat, Vector3(size.x, t, t), Vector3(0.0, hh, hd))
-	_add_box(parent, top_mat, Vector3(t, t, size.z), Vector3(-hw, hh, 0.0))
-	_add_box(parent, top_mat, Vector3(t, t, size.z), Vector3(hw, hh, 0.0))
+	_add_box(parent, top_mat, Vector3(size.x, t, t), center + Vector3(0.0, hh, -hd))
+	_add_box(parent, top_mat, Vector3(size.x, t, t), center + Vector3(0.0, hh, hd))
+	_add_box(parent, top_mat, Vector3(t, t, size.z), center + Vector3(-hw, hh, 0.0))
+	_add_box(parent, top_mat, Vector3(t, t, size.z), center + Vector3(hw, hh, 0.0))
 	# Bottom ring
-	_add_box(parent, bottom_mat, Vector3(size.x, t, t), Vector3(0.0, -hh, -hd))
-	_add_box(parent, bottom_mat, Vector3(size.x, t, t), Vector3(0.0, -hh, hd))
-	_add_box(parent, bottom_mat, Vector3(t, t, size.z), Vector3(-hw, -hh, 0.0))
-	_add_box(parent, bottom_mat, Vector3(t, t, size.z), Vector3(hw, -hh, 0.0))
+	_add_box(parent, bottom_mat, Vector3(size.x, t, t), center + Vector3(0.0, -hh, -hd))
+	_add_box(parent, bottom_mat, Vector3(size.x, t, t), center + Vector3(0.0, -hh, hd))
+	_add_box(parent, bottom_mat, Vector3(t, t, size.z), center + Vector3(-hw, -hh, 0.0))
+	_add_box(parent, bottom_mat, Vector3(t, t, size.z), center + Vector3(hw, -hh, 0.0))
 
 
 func _setup_camera() -> void:
@@ -478,6 +506,7 @@ func _process(delta: float) -> void:
 		var atan := _track_tangent(c["t"])
 		c["node"].rotation = Vector3(0.0, atan2(atan.x, atan.z) + PI, 0.0)
 
-	var cam_pos := car.position - tan * 16.0 + Vector3(0.0, 7.0, 0.0)
+	# Close chase cam so the player car sits big and low in frame
+	var cam_pos := car.position - tan * 10.5 + Vector3(0.0, 5.0, 0.0)
 	camera.position = camera.position.lerp(cam_pos, 1.0 - exp(-4.0 * delta))
-	camera.look_at(car.position + Vector3(0.0, 1.0, 0.0), Vector3.UP)
+	camera.look_at(car.position + Vector3(0.0, 2.4, 0.0), Vector3.UP)
