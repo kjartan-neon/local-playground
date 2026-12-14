@@ -27,8 +27,9 @@ static func build(parent: Node3D, track: TrackPath, seed: int) -> void:
 	var gy := track.bounds().position.y - 0.3
 	var spans := _piece_spans(track)
 	_build_buildings(parent, track, _rng(seed, 1), gy, spans)
+	_build_billboards(parent, track, _rng(seed, 2), gy, spans)
 	# future details plug in here, e.g.:
-	#   _build_signs(parent, track, _rng(seed, 2), gy, spans)
+	#   _build_signs(parent, track, _rng(seed, 3), gy, spans)
 
 
 static func _rng(seed: int, salt: int) -> RandomNumberGenerator:
@@ -47,6 +48,71 @@ static func _piece_spans(track: TrackPath) -> Array:
 		if s1 - s0 >= 12.0:
 			spans.append([s0, s1])
 	return spans
+
+
+# --- detail: neon advertisement billboards ---------------------------------
+static func _build_billboards(parent: Node3D, track: TrackPath,
+		rng: RandomNumberGenerator, gy: float, spans: Array) -> void:
+	var lines := {}
+	var post_mat := Neon.solid(Color(0.06, 0.06, 0.1), 0.7, 0.3)
+	for span in spans:
+		var s0: float = span[0]
+		var s1: float = span[1]
+		for side in [-1.0, 1.0]:
+			if rng.randf() > 0.30:
+				continue
+			_place_billboard(parent, track, rng, gy, s0, s1, side, lines, post_mat)
+	Neon.commit(parent, lines)
+
+
+static func _place_billboard(parent: Node3D, track: TrackPath,
+		rng: RandomNumberGenerator, gy: float, s0: float, s1: float, side: float,
+		lines: Dictionary, post_mat: Material) -> void:
+	var s := rng.randf_range(s0 + 8.0, s1 - 8.0)
+	var lateral := side * rng.randf_range(19.0, 25.0)
+	var w := rng.randf_range(7.0, 11.0)       # panel width (runs sideways)
+	var ph := rng.randf_range(4.0, 6.0)       # panel height
+	var post_h := rng.randf_range(4.5, 7.0)   # post height
+	var p := track.position(s, lateral)
+	var base := Vector3(p.x, gy, p.z)
+	var right := track.right(s)
+	var fwd := track.forward_flat(s)
+	var up := Vector3.UP
+	var colour: Color = NEON_COLORS[rng.randi_range(0, NEON_COLORS.size() - 1)]
+	var neon := Neon.mat(colour, 3.2)
+	var dim := Neon.mat(colour, 1.4)
+
+	var hw := w * 0.5
+	var pL := base + right * -hw
+	var pR := base + right * hw
+	Neon.segment(lines, post_mat, pL, pL + up * post_h, 0.3)
+	Neon.segment(lines, post_mat, pR, pR + up * post_h, 0.3)
+
+	# panel frame, facing approaching traffic (-fwd) so drivers can read it
+	var c0 := pL + up * post_h
+	var c1 := pR + up * post_h
+	var c2 := pR + up * (post_h + ph)
+	var c3 := pL + up * (post_h + ph)
+	Neon.poly(lines, neon, PackedVector3Array([c0, c1, c2, c3, c0]), 0.2)
+
+	var mid_v := post_h + ph * 0.5
+	# logo: a diamond on the left of the panel
+	var lu := -w * 0.27
+	var ls := ph * 0.26
+	Neon.poly(lines, neon, PackedVector3Array([
+		base + right * lu + up * (mid_v - ls),
+		base + right * (lu + ls) + up * mid_v,
+		base + right * lu + up * (mid_v + ls),
+		base + right * (lu - ls) + up * mid_v,
+		base + right * lu + up * (mid_v - ls),
+	]), 0.14)
+	# "text": a few horizontal bars on the right
+	var nb := rng.randi_range(2, 3)
+	for b in range(nb):
+		var v := mid_v + float(b - (nb - 1) * 0.5) * ph * 0.26
+		var len := rng.randf_range(w * 0.22, w * 0.42)
+		Neon.segment(lines, dim, base + right * (w * 0.02) + up * v,
+				base + right * (w * 0.02 + len) + up * v, 0.12)
 
 
 # --- detail: city buildings / skyline --------------------------------------
