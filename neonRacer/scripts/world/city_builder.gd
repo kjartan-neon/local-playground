@@ -29,8 +29,9 @@ static func build(parent: Node3D, track: TrackPath, seed: int) -> void:
 	_build_buildings(parent, track, _rng(seed, 1), gy, spans)
 	_build_billboards(parent, track, _rng(seed, 2), gy, spans)
 	_build_chevrons(parent, track, _rng(seed, 3), gy, spans)
+	_build_street_furniture(parent, track, _rng(seed, 4), gy, spans)
 	# future details plug in here, e.g.:
-	#   _build_signs(parent, track, _rng(seed, 4), gy, spans)
+	#   _build_signs(parent, track, _rng(seed, 5), gy, spans)
 
 
 static func _rng(seed: int, salt: int) -> RandomNumberGenerator:
@@ -49,6 +50,93 @@ static func _piece_spans(track: TrackPath) -> Array:
 		if s1 - s0 >= 12.0:
 			spans.append([s0, s1])
 	return spans
+
+
+# --- detail: roadside street furniture (barriers, cones, barrels) ----------
+static func _build_street_furniture(parent: Node3D, track: TrackPath,
+		rng: RandomNumberGenerator, gy: float, spans: Array) -> void:
+	var barrier_mat := Neon.solid(Color(0.09, 0.09, 0.13), 0.6, 0.5)
+	var cone_mat := Neon.mat(Color(1.0, 0.55, 0.1), 3.0)
+	var barrel_mat := Neon.mat(Color(0.3, 1.0, 0.6), 2.6)
+	var post_mat := Neon.solid(Color(0.06, 0.06, 0.1), 0.7, 0.3)
+	for span in spans:
+		var s0: float = span[0]
+		var s1: float = span[1]
+		if rng.randf() < 0.55:
+			_place_barrier(parent, track, rng, gy, s0, s1, barrier_mat)
+		if rng.randf() < 0.4:
+			_place_cones(parent, track, rng, gy, s0, s1, cone_mat)
+		if rng.randf() < 0.35:
+			_place_barrels(parent, track, rng, gy, s0, s1, barrel_mat, post_mat)
+
+
+static func _place_barrier(parent: Node3D, track: TrackPath, rng: RandomNumberGenerator,
+		gy: float, s0: float, s1: float, mat: Material) -> void:
+	var s := rng.randf_range(s0 + 4.0, s1 - 4.0)
+	var side := 1.0 if rng.randf() < 0.5 else -1.0
+	var lateral := side * rng.randf_range(13.2, 14.2)
+	var length := rng.randf_range(5.0, 9.0)
+	var height := 1.0
+	var up := Vector3.UP
+	var p0 := track.position(s - length * 0.5, lateral)
+	var p1 := track.position(s + length * 0.5, lateral)
+	var b0 := Vector3(p0.x, gy, p0.z)
+	var b1 := Vector3(p1.x, gy, p1.z)
+	var t0 := b0 + up * height
+	var t1 := b1 + up * height
+	var lines := {}
+	Neon.poly(lines, mat, PackedVector3Array([b0, b1, t1, t0, b0]), 0.5)
+	Neon.commit(parent, lines)
+
+
+static func _place_cones(parent: Node3D, track: TrackPath, rng: RandomNumberGenerator,
+		gy: float, s0: float, s1: float, mat: Material) -> void:
+	var s := rng.randf_range(s0 + 3.0, s1 - 3.0)
+	var side := 1.0 if rng.randf() < 0.5 else -1.0
+	var lateral := side * rng.randf_range(12.8, 13.6)
+	var n := rng.randi_range(2, 4)
+	var up := Vector3.UP
+	var lines := {}
+	for i in range(n):
+		var cs := s + float(i) * 2.2
+		var base := track.position(cs, lateral)
+		var g := Vector3(base.x, gy, base.z)
+		var apex := g + up * 1.1
+		Neon.segment(lines, mat, g, apex, 0.16)
+		# a small ring near the top so it reads as a cone
+		var ring := PackedVector3Array()
+		for k in range(5):
+			var a := PI * 2.0 * float(k) / 4.0
+			ring.append(g + up * 0.45 + track.right(cs) * cos(a) * 0.3
+					+ track.forward_flat(cs) * sin(a) * 0.3)
+		Neon.poly(lines, mat, ring, 0.1)
+	Neon.commit(parent, lines)
+
+
+static func _place_barrels(parent: Node3D, track: TrackPath, rng: RandomNumberGenerator,
+		gy: float, s0: float, s1: float, mat: Material, post_mat: Material) -> void:
+	var s := rng.randf_range(s0 + 4.0, s1 - 4.0)
+	var side := 1.0 if rng.randf() < 0.5 else -1.0
+	var lateral := side * rng.randf_range(15.0, 17.0)
+	var up := Vector3.UP
+	var lines := {}
+	var n := rng.randi_range(2, 4)
+	for i in range(n):
+		var bs := s + float(i) * 1.3
+		var base := track.position(bs, lateral)
+		var g := Vector3(base.x, gy, base.z)
+		var top := g + up * 1.5
+		# glowing barrel outline (a cylinder suggested by two rings + sides)
+		for h in [0.15, 1.35]:
+			var ring := PackedVector3Array()
+			for k in range(9):
+				var a := PI * 2.0 * float(k) / 8.0
+				ring.append(g + up * h + track.right(bs) * cos(a) * 0.55
+					+ track.forward_flat(bs) * sin(a) * 0.55)
+			Neon.poly(lines, mat, ring, 0.12)
+		Neon.segment(lines, mat, g + track.right(bs) * 0.55, top + track.right(bs) * 0.55, 0.1)
+		Neon.segment(lines, mat, g - track.right(bs) * 0.55, top - track.right(bs) * 0.55, 0.1)
+	Neon.commit(parent, lines)
 
 
 # --- detail: floating directional arrow chevrons over curves ---------------
