@@ -660,7 +660,7 @@ func _process(delta: float) -> void:
 	var p := _track_point(car_t)
 	var tan := _track_tangent(car_t)
 	var side := _side_vector(car_t)
-	var hover := 5.5 + sin(now * 2.0) * 0.4
+	var hover := 1.1 + sin(now * 2.0) * 0.25
 	car.position = p + side * player_lateral + Vector3(0.0, hover, 0.0)
 	# Face travel direction (car's nose is -Z), slight yaw while steering
 	car.rotation = Vector3(0.0, atan2(tan.x, tan.z) + PI + steer * 0.15, 0.0)
@@ -679,15 +679,15 @@ func _process(delta: float) -> void:
 		var t: float = c["t"]
 		var ap := _track_point(t)
 		var aside := _side_vector(t)
-		var a_hover := 5.5 + sin(now * 2.0 + t) * 0.4
+		var a_hover := 1.1 + sin(now * 2.0 + t) * 0.25
 		c["node"].position = ap + aside * c["lateral"] + Vector3(0.0, a_hover, 0.0)
 		var f: Vector3 = _track_tangent(t) * c["dir"]
 		c["node"].rotation = Vector3(0.0, atan2(f.x, f.z) + PI, 0.0)
 
-	# Close chase cam so the player car sits big and low in frame
-	var cam_pos := car.position - tan * 10.5 + Vector3(0.0, 5.0, 0.0)
+	# Low, close arcade chase cam so the player car sits big and low in frame
+	var cam_pos := car.position - tan * 7.5 + Vector3(0.0, 2.6, 0.0)
 	camera.position = camera.position.lerp(cam_pos, 1.0 - exp(-4.0 * delta))
-	camera.look_at(car.position + Vector3(0.0, 2.4, 0.0), Vector3.UP)
+	camera.look_at(car.position + Vector3(0.0, 1.0, 0.0), Vector3.UP)
 
 	# HUD
 	hud_label.text = "TIME %6.2f   LAP %d/%d   CP %d/%d" % [
