@@ -1,21 +1,16 @@
 extends RefCounted
-# Builds the neon hover cars (player hatchback and AI sedans) from side-profile
-# shapes. Shared by the race level and the start screen showcase; use it via
-#   const CarBuilder = preload("res://scripts/car_builder.gd")
+# Builds the neon hover cars (player hatchback and AI sedans) from the shapes in
+# car_shapes.gd: the side profile is swept into cross-sections and lofted into a
+# body mesh, then traced with neon feature lines. Shared by the race and the
+# start screen showcase; use it via
+#   const CarBuilder = preload("res://scripts/cars/car_builder.gd")
+#   var car := CarBuilder.make_car(CarShapes.HATCH, side_mat, top_mat, low_mat, tail, glow)
+
+const Neon = preload("res://scripts/core/neon.gd")
 
 const NEON_LINE := 0.055       # thickness of the neon feature lines on the cars
 
 static var _thruster_cache: CylinderMesh
-
-
-static func neon_mat(color: Color, strength: float) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color.BLACK
-	mat.emission_enabled = true
-	mat.emission = color
-	mat.emission_energy_multiplier = strength
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return mat
 
 
 static func _thruster_mesh() -> CylinderMesh:
@@ -27,16 +22,6 @@ static func _thruster_mesh() -> CylinderMesh:
 		_thruster_cache.height = 0.12
 		_thruster_cache.radial_segments = 16
 	return _thruster_cache
-
-
-static func commit_lines(parent: Node, lines: Dictionary) -> void:
-	# Turn the per-material SurfaceTools filled by neon_poly() into mesh instances
-	for mat in lines:
-		var st: SurfaceTool = lines[mat]
-		var mi := MeshInstance3D.new()
-		mi.mesh = st.commit()
-		mi.material_override = mat
-		parent.add_child(mi)
 
 
 static func make_car(shape: Dictionary, side_mat: Material, top_mat: Material,
@@ -64,7 +49,7 @@ static func make_car(shape: Dictionary, side_mat: Material, top_mat: Material,
 	c.add_child(tail_light)
 
 	# Magnetic thruster discs where the wheels would have been
-	var thruster_mat := neon_mat(glow_color, 6.0)
+	var thruster_mat := Neon.mat(glow_color, 6.0)
 	c.set_meta("thrusters", thruster_mat)
 	var tx: float = shape["thruster_x"]
 	var tz: float = shape["wheel_z"]
@@ -88,67 +73,8 @@ static func make_car(shape: Dictionary, side_mat: Material, top_mat: Material,
 
 
 # ---------- lofted car bodies ----------
-# Each shape is a set of side-profile control points (z, y) from nose (-Z) to
-# tail (+Z). They are smoothed with cubic Hermite interpolation, swept into
-# cross-sections and lofted into one body mesh, then traced with neon lines.
+# Profile control points are smoothed with cubic Hermite interpolation.
 
-# Player: Chevy Bolt EV / VW Golf hot hatch. Tall greenhouse, short nose,
-# near-vertical hatch, straight window line.
-const SHAPE_HATCH := {
-	"top": [  # centre-line top: nose, hood, steep windshield, roof, hatch
-		Vector2(-2.25, 0.02), Vector2(-2.15, 0.2), Vector2(-1.9, 0.34), Vector2(-1.5, 0.42),
-		Vector2(-1.12, 0.48), Vector2(-0.75, 0.84), Vector2(-0.4, 1.1), Vector2(-0.1, 1.2),
-		Vector2(0.6, 1.22), Vector2(1.5, 1.17), Vector2(1.88, 1.13), Vector2(2.0, 0.95),
-		Vector2(2.1, 0.65), Vector2(2.18, 0.35), Vector2(2.23, 0.0), Vector2(2.25, -0.22)],
-	"belt": [  # shoulder / window line: one straight, gently rising line
-		Vector2(-2.25, 0.0), Vector2(-2.15, 0.16), Vector2(-1.9, 0.3), Vector2(-1.5, 0.38),
-		Vector2(-1.12, 0.43), Vector2(1.9, 0.56), Vector2(2.1, 0.5), Vector2(2.2, 0.2),
-		Vector2(2.25, -0.22)],
-	"bottom": [
-		Vector2(-2.25, -0.2), Vector2(-2.05, -0.38), Vector2(-1.7, -0.45), Vector2(1.7, -0.45),
-		Vector2(2.1, -0.38), Vector2(2.25, -0.22)],
-	"width": [  # half-width
-		Vector2(-2.25, 0.72), Vector2(-2.0, 0.95), Vector2(-1.6, 1.03), Vector2(-1.0, 1.06),
-		Vector2(1.2, 1.06), Vector2(1.8, 1.03), Vector2(2.1, 0.97), Vector2(2.25, 0.9)],
-	"z0": -2.25, "z1": 2.25,
-	"cabin_h": 0.45,       # greenhouse height that counts as "fully raised"
-	"roof_w": 0.7,         # roof width relative to the body
-	"glass_slope": 0.35,   # top slope above which the top surface is glass
-	"wheel_z": 1.38, "thruster_x": 0.85,
-	"head": Vector2(-2.2, -1.8), "nose_y": -0.04, "stripe": true,
-	"pillars": [0.25], "cross": [-1.1, -0.35, 1.88, 2.12],
-	"tail": [Vector3(0.3, 0.4, 2.2), Vector3(0.8, 0.43, 2.18),
-		Vector3(0.88, 0.62, 2.11), Vector3(0.84, 0.85, 2.04)],
-}
-
-# AI cars: Tesla Model S-style long, low fastback sedan. Smooth grille-less
-# nose, long sloping rear glass running into a short trunk lip.
-const SHAPE_SEDAN := {
-	"top": [
-		Vector2(-2.6, -0.05), Vector2(-2.5, 0.12), Vector2(-2.2, 0.27), Vector2(-1.6, 0.36),
-		Vector2(-1.0, 0.42), Vector2(-0.55, 0.74), Vector2(-0.2, 0.94), Vector2(0.3, 1.0),
-		Vector2(0.9, 0.96), Vector2(1.5, 0.8), Vector2(2.0, 0.6), Vector2(2.3, 0.52),
-		Vector2(2.5, 0.4), Vector2(2.58, 0.1), Vector2(2.6, -0.2)],
-	"belt": [
-		Vector2(-2.6, -0.05), Vector2(-2.5, 0.1), Vector2(-2.2, 0.24), Vector2(-1.6, 0.33),
-		Vector2(-1.0, 0.38), Vector2(2.1, 0.48), Vector2(2.35, 0.45), Vector2(2.5, 0.33),
-		Vector2(2.58, 0.08), Vector2(2.6, -0.2)],
-	"bottom": [
-		Vector2(-2.6, -0.22), Vector2(-2.35, -0.4), Vector2(-2.0, -0.45), Vector2(2.0, -0.45),
-		Vector2(2.4, -0.38), Vector2(2.6, -0.22)],
-	"width": [
-		Vector2(-2.6, 0.7), Vector2(-2.35, 0.98), Vector2(-1.8, 1.07), Vector2(-1.0, 1.1),
-		Vector2(1.2, 1.1), Vector2(2.0, 1.06), Vector2(2.4, 0.98), Vector2(2.6, 0.88)],
-	"z0": -2.6, "z1": 2.6,
-	"cabin_h": 0.38,
-	"roof_w": 0.66,
-	"glass_slope": 0.22,
-	"wheel_z": 1.55, "thruster_x": 0.9,
-	"head": Vector2(-2.55, -2.1), "nose_y": -0.1, "stripe": false,
-	"pillars": [0.2], "cross": [-0.98, -0.3, 2.05, 2.32],
-	"tail": [Vector3(0.35, 0.36, 2.58), Vector3(0.85, 0.39, 2.5),
-		Vector3(0.97, 0.4, 2.36)],
-}
 const CAR_STATIONS := 60
 
 
@@ -209,8 +135,8 @@ static func _build_lofted_body(c: Node3D, shape: Dictionary, body_mat: Material,
 
 	# --- neon feature lines, batched into one mesh per colour ---
 	var lines := {}
-	var head_mat := neon_mat(Color(0.9, 0.95, 1.0), 6.0)
-	var tail_mat := neon_mat(tail_color, 10.0)
+	var head_mat := Neon.mat(Color(0.9, 0.95, 1.0), 6.0)
+	var tail_mat := Neon.mat(tail_color, 10.0)
 	var za := z0 + 0.03
 	var zb := z1 - 0.03
 	# Window opening = stations where the greenhouse rises above the belt
@@ -226,15 +152,15 @@ static func _build_lofted_body(c: Node3D, shape: Dictionary, body_mat: Material,
 
 	for sgn in [-1.0, 1.0]:
 		# Silhouette: hood edge -> A-pillar -> roof rail -> hatch/trunk
-		neon_poly(lines, top_mat, _shape_line(shape, 4, sgn, za, zb), NEON_LINE)
+		Neon.poly(lines, top_mat, _shape_line(shape, 4, sgn, za, zb), NEON_LINE)
 		# Shoulder line and lower body edge
-		neon_poly(lines, side_mat, _shape_line(shape, 2, sgn, za, zb), NEON_LINE)
-		neon_poly(lines, low_mat, _shape_line(shape, 0, sgn, za, zb), NEON_LINE)
+		Neon.poly(lines, side_mat, _shape_line(shape, 2, sgn, za, zb), NEON_LINE)
+		Neon.poly(lines, low_mat, _shape_line(shape, 0, sgn, za, zb), NEON_LINE)
 		# Side window frame: straight bottom edge + pillars
-		neon_poly(lines, top_mat, _shape_line(shape, 3, sgn, win0, win1), NEON_LINE * 0.8)
+		Neon.poly(lines, top_mat, _shape_line(shape, 3, sgn, win0, win1), NEON_LINE * 0.8)
 		for pz in shape["pillars"]:
 			var bp := _shape_ring(shape, pz, 0.03)
-			neon_poly(lines, top_mat, PackedVector3Array([
+			Neon.poly(lines, top_mat, PackedVector3Array([
 				_flip(bp[3], sgn), _flip(bp[4], sgn)]), NEON_LINE * 0.8)
 		# Slim swept-back headlights running from the nose up the fender
 		var hl := PackedVector3Array([Vector3(sgn * 0.3, nose_y, z0 - 0.02)])
@@ -242,29 +168,29 @@ static func _build_lofted_body(c: Node3D, shape: Dictionary, body_mat: Material,
 			var z := lerpf(head.x, head.y, float(j) / 5.0)
 			var r := _shape_ring(shape, z, 0.03)
 			hl.append(_flip(r[1].lerp(r[2], 0.6), sgn))
-		neon_poly(lines, head_mat, hl, 0.09)
+		Neon.poly(lines, head_mat, hl, 0.09)
 		# Tail lights
 		var tl := PackedVector3Array()
 		for p in shape["tail"]:
 			tl.append(_flip(p, sgn))
-		neon_poly(lines, tail_mat, tl, 0.1)
+		Neon.poly(lines, tail_mat, tl, 0.1)
 
 	# Cross bars over the top: windshield base, roof header, rear glass, lip
 	for z in shape["cross"]:
 		var r := _shape_ring(shape, z, 0.03)
-		neon_poly(lines, top_mat, PackedVector3Array([r[3], r[4], r[5], r[6], r[7]]),
+		Neon.poly(lines, top_mat, PackedVector3Array([r[3], r[4], r[5], r[6], r[7]]),
 				NEON_LINE * 0.8)
 	# Nose and tail outline loops
 	for z in [za, zb]:
 		var r := _shape_ring(shape, z, 0.03)
 		r.append(r[0])
-		neon_poly(lines, side_mat, r, NEON_LINE)
+		Neon.poly(lines, side_mat, r, NEON_LINE)
 	# GTI-style red stripe across the grille
 	if shape["stripe"]:
-		neon_poly(lines, neon_mat(tail_color, 4.0), PackedVector3Array([
+		Neon.poly(lines, Neon.mat(tail_color, 4.0), PackedVector3Array([
 			Vector3(-0.3, -0.1, z0 - 0.02), Vector3(0.3, -0.1, z0 - 0.02)]), 0.05)
 
-	commit_lines(c, lines)
+	Neon.commit(c, lines)
 
 
 static func _smooth(pts: Array, z: float) -> float:
@@ -339,33 +265,3 @@ static func _shape_line(shape: Dictionary, k: int, sgn: float, z0: float, z1: fl
 
 static func _flip(p: Vector3, sgn: float) -> Vector3:
 	return Vector3(absf(p.x) * sgn, p.y, p.z)
-
-
-static func neon_poly(lines: Dictionary, mat: Material, pts: PackedVector3Array, t: float) -> void:
-	if not lines.has(mat):
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		lines[mat] = st
-	var st: SurfaceTool = lines[mat]
-	for i in range(pts.size() - 1):
-		_tube(st, pts[i], pts[i + 1], t)
-
-
-static func _tube(st: SurfaceTool, a: Vector3, b: Vector3, t: float) -> void:
-	# Square-section tube from a to b, stretched a little so corners overlap
-	var dir := b - a
-	var length := dir.length()
-	if length < 0.0001:
-		return
-	dir /= length
-	a -= dir * t * 0.5
-	b += dir * t * 0.5
-	var up := Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT
-	var u := dir.cross(up).normalized() * t * 0.5
-	var v := dir.cross(u).normalized() * t * 0.5
-	var corners := [u + v, u - v, -u - v, -u + v]
-	for k in range(4):
-		var c0: Vector3 = corners[k]
-		var c1: Vector3 = corners[(k + 1) % 4]
-		st.add_vertex(a + c0); st.add_vertex(b + c0); st.add_vertex(b + c1)
-		st.add_vertex(a + c0); st.add_vertex(b + c1); st.add_vertex(a + c1)

@@ -3,7 +3,7 @@ extends Control
 # touch index, so one thumb can steer while the other holds GAS or fires NITRO,
 # and sliding a finger from one button to another switches between them (handy
 # for rocking between steer left/right). Buttons press the same input actions as
-# the keyboard (see game_settings.gd), so the level code doesn't care which is used.
+# the keyboard (see core/game_settings.gd), so the level code doesn't care which is used.
 # On desktop, mouse clicks are turned into touches (project setting
 # emulate_touch_from_mouse) so the overlay can be tried without a phone.
 

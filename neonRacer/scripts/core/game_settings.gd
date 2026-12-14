@@ -1,6 +1,6 @@
 extends RefCounted
 # Shared game settings and input setup, used by the start screen and the level:
-#   const GameSettings = preload("res://scripts/game_settings.gd")
+#   const GameSettings = preload("res://scripts/core/game_settings.gd")
 # Static vars (not an autoload) so it also works from the command-line
 # screenshot tool, and the value survives scene changes.
 

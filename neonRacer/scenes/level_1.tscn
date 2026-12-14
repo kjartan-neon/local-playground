@@ -1,6 +1,7 @@
 [gd_scene load_steps=2 format=3 uid="uid://neonracers-level1"]
 
-[ext_resource type="Script" path="res://scripts/level_1.gd" id="1_level"]
+[ext_resource type="Script" path="res://scripts/race/race.gd" id="1_race"]
 
 [node name="Level1" type="Node3D"]
-script = ExtResource("1_level")
+script = ExtResource("1_race")
+level_file = "res://levels/level_1.json"

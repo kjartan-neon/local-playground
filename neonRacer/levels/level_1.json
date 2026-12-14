@@ -1,0 +1,47 @@
+{
+	"name": "Neon Valley",
+	"start_s": 40,
+	"runoff": 90,
+	"checkpoints": [0.25, 0.5, 0.75],
+	"pieces": [
+		{"piece": "straight", "length": 90},
+		{"piece": "light_right"},
+		{"piece": "straight"},
+		{"piece": "hill_up"},
+		{"piece": "light_left"},
+		{"piece": "hill_down"},
+		{"piece": "sharp_right"},
+		{"piece": "straight", "length": 100},
+		{"piece": "light_left"},
+		{"piece": "light_left"},
+		{"piece": "hill_up"},
+		{"piece": "straight", "length": 40},
+		{"piece": "hill_down"},
+		{"piece": "sharp_left"},
+		{"piece": "light_right"},
+		{"piece": "straight", "length": 80},
+		{"piece": "sharp_right"},
+		{"piece": "hill_up"},
+		{"piece": "hill_down"},
+		{"piece": "light_left"},
+		{"piece": "straight", "length": 120}
+	],
+	"player": {"s": 18, "lane": 3},
+	"rivals": [
+		{"s": 34, "lane": 9, "speed": 41, "color": "#40ff59"},
+		{"s": 28, "lane": 3, "speed": 44, "color": "#ffd91a"},
+		{"s": 22, "lane": 9, "speed": 39, "color": "#00d9cc"}
+	],
+	"traffic": [
+		{"at": 0.15, "lane": -3, "speed": 24},
+		{"at": 0.38, "lane": -9, "speed": 22},
+		{"at": 0.62, "lane": -3, "speed": 26},
+		{"at": 0.86, "lane": -9, "speed": 21}
+	],
+	"nitro": [
+		{"at": 0.2, "lane": 9},
+		{"at": 0.48, "lane": -3},
+		{"at": 0.78, "lane": -9}
+	],
+	"lamp_spacing": 110
+}

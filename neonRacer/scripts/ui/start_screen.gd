@@ -2,8 +2,10 @@ extends Control
 # Start screen: title + Start button (from the scene), plus a controls hint,
 # a mobile-mode toggle and the player car slowly rotating in the right corner.
 
-const CarBuilder = preload("res://scripts/car_builder.gd")
-const GameSettings = preload("res://scripts/game_settings.gd")
+const CarBuilder = preload("res://scripts/cars/car_builder.gd")
+const CarShapes = preload("res://scripts/cars/car_shapes.gd")
+const GameSettings = preload("res://scripts/core/game_settings.gd")
+const Neon = preload("res://scripts/core/neon.gd")
 
 const KEY_COLOR := Color(0.0, 1.0, 0.9)
 const TEXT_COLOR := Color(0.75, 0.8, 0.95)
@@ -174,9 +176,9 @@ func _add_car_showcase() -> void:
 	vp.add_child(key)
 	key.rotation_degrees = Vector3(-35.0, 40.0, 0.0)
 
-	var purple := CarBuilder.neon_mat(Color(0.6, 0.1, 1.0), 2.5)
-	var blue := CarBuilder.neon_mat(Color(0.1, 0.3, 1.0), 2.5)
-	_showcase_car = CarBuilder.make_car(CarBuilder.SHAPE_HATCH, purple, blue, purple,
+	var purple := Neon.mat(Color(0.6, 0.1, 1.0), 2.5)
+	var blue := Neon.mat(Color(0.1, 0.3, 1.0), 2.5)
+	_showcase_car = CarBuilder.make_car(CarShapes.HATCH, purple, blue, purple,
 			Color(1.0, 0.05, 0.1), Color(0.0, 0.9, 1.0))
 	_showcase_car.rotation.y = -2.3  # start on a front 3/4 view
 	vp.add_child(_showcase_car)
@@ -187,7 +189,7 @@ func _add_car_showcase() -> void:
 	for i in range(65):
 		var a := TAU * float(i) / 64.0
 		ring.append(Vector3(cos(a) * 3.1, -0.95, sin(a) * 3.1))
-	CarBuilder.neon_poly(lines, CarBuilder.neon_mat(Color(1.0, 0.1, 0.8), 3.0), ring, 0.06)
+	Neon.poly(lines, Neon.mat(Color(1.0, 0.1, 0.8), 3.0), ring, 0.06)
 	var stand := Node3D.new()
 	vp.add_child(stand)
-	CarBuilder.commit_lines(stand, lines)
+	Neon.commit(stand, lines)
