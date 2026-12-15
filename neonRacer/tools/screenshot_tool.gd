@@ -12,6 +12,11 @@ const WAIT_FRAMES_LEVEL := 200
 # Which level the race phase drives (picked on the level select screen).
 const SCREENSHOT_LEVEL := "res://levels/level_10.json"
 
+# Optional env overrides: SHOT_LEVEL=path to another level, SHOT_S=distance
+# along the track to park the player at (so shots can aim at a new prop).
+var shot_level := SCREENSHOT_LEVEL
+var shot_s := -1.0
+
 var phase := 0
 var frames := 0
 var scene: Node = null
@@ -20,6 +25,12 @@ var scene: Node = null
 func _initialize() -> void:
 	root.size = Vector2i(1280, 720)
 	DirAccess.make_dir_recursive_absolute("res://screenshots")
+	var l := OS.get_environment("SHOT_LEVEL")
+	if l != "":
+		shot_level = l
+	var s := OS.get_environment("SHOT_S")
+	if s != "":
+		shot_s = float(s)
 
 
 func _process(_delta: float) -> bool:
@@ -42,11 +53,17 @@ func _process(_delta: float) -> bool:
 		2:  # a race level
 			if scene == null:
 				# Drive the generic race scene at the chosen level.
-				GameSettings.selected_level = SCREENSHOT_LEVEL
+				GameSettings.selected_level = shot_level
 				scene = load("res://scenes/race.tscn").instantiate()
 				root.add_child(scene)
+			elif frames == 2 and shot_s >= 0.0:
+				# Park the player at the requested distance so the shot aims
+				# at a specific stretch of track.
+				scene.player.s = shot_s
+				scene.player.place(0.0)
+				scene.camera.follow(scene.player, scene.track, 1.0)
 			elif frames >= WAIT_FRAMES_LEVEL:
-				_capture("level_10")
+				_capture("level_10" if shot_s < 0.0 else "level_10_s%d" % int(shot_s))
 				quit()
 	return false
 

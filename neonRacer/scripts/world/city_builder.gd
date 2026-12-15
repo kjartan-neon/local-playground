@@ -10,9 +10,16 @@ extends RefCounted
 # (salt 3 belonged to the removed curve chevrons; it is free).
 # To add a detail: write a _build_* function and call it from build().
 #   CityBuilder.build(parent, track, seed)
+#
+# Salts: 1 buildings, 2 billboards, 4 street furniture, 5 power cables,
+#        6 koi, 7 diner signs.
 
 const Neon = preload("res://scripts/core/neon.gd")
 const TrackPath = preload("res://scripts/track/track_path.gd")
+
+# Placements recorded during build(): detail type -> Array of {"s", "lat"}.
+# The probe tool (and gameplay that needs prop positions) reads this.
+static var placements := {}
 
 const NEON_COLORS := [
 	Color(1.0, 0.12, 0.8),   # magenta
@@ -25,6 +32,7 @@ const WINDOW_COLOR := Color(1.0, 0.76, 0.42)
 
 
 static func build(parent: Node3D, track: TrackPath, seed: int) -> void:
+	placements = {}
 	var gy := track.bounds().position.y - 0.3
 	var spans := _piece_spans(track)
 	_build_buildings(parent, track, _rng(seed, 1), gy, spans)
@@ -32,8 +40,9 @@ static func build(parent: Node3D, track: TrackPath, seed: int) -> void:
 	_build_street_furniture(parent, track, _rng(seed, 4), gy, spans)
 	_build_power_cables(parent, track, _rng(seed, 5))
 	_build_koi(parent, track, _rng(seed, 6))
+	_build_diner_signs(parent, track, _rng(seed, 7), gy, spans)
 	# future details plug in here, e.g.:
-	#   _build_signs(parent, track, _rng(seed, 7), gy, spans)
+	#   _build_signs(parent, track, _rng(seed, 8), gy, spans)
 
 
 static func _rng(seed: int, salt: int) -> RandomNumberGenerator:
@@ -102,6 +111,118 @@ static func _place_koi(parent: Node3D, track: TrackPath, rng: RandomNumberGenera
 		var a := PI * 2.0 * float(k) / 5.0
 		eye.append(eye_center + right * cos(a) * (0.05 * L) + up * sin(a) * (0.05 * L))
 	Neon.poly(lines, mat, eye, 0.1)
+
+
+# --- detail: flickering neon diner sign ("free coffee + muffin") ----------
+static func _build_diner_signs(parent: Node3D, track: TrackPath,
+		rng: RandomNumberGenerator, gy: float, spans: Array) -> void:
+	for span in spans:
+		var s0: float = span[0]
+		var s1: float = span[1]
+		if rng.randf() > 0.12:
+			continue
+		var side := 1.0 if rng.randf() < 0.5 else -1.0
+		_place_diner_sign(parent, track, rng, gy, s0, s1, side)
+
+
+static func _place_diner_sign(parent: Node3D, track: TrackPath,
+		rng: RandomNumberGenerator, gy: float, s0: float, s1: float,
+		side: float) -> void:
+	var s := rng.randf_range(s0 + 8.0, s1 - 8.0)
+	var lateral := side * rng.randf_range(18.0, 23.0)
+	if not placements.has("diner_sign"):
+		placements["diner_sign"] = []
+	placements["diner_sign"].append({"s": s, "lat": lateral})
+	var p := track.position(s, lateral)
+	var base := Vector3(p.x, gy, p.z)
+	var right := track.right(s)
+	var up := Vector3.UP
+	var post_h := rng.randf_range(4.5, 6.0)
+	var w := 8.5
+	var ph := 4.6
+	var amber := Neon.mat(Color(1.0, 0.62, 0.16), 3.2)
+	var dim := Neon.mat(Color(1.0, 0.75, 0.35), 1.6)
+	var post_mat := Neon.solid(Color(0.06, 0.06, 0.1), 0.7, 0.3)
+	var lines := {}
+
+	var pL := base + right * (-w * 0.5)
+	var pR := base + right * (w * 0.5)
+	Neon.segment(lines, post_mat, pL, pL + up * post_h, 0.3)
+	Neon.segment(lines, post_mat, pR, pR + up * post_h, 0.3)
+	var c0 := pL + up * post_h
+	var c1 := pR + up * post_h
+	var c2 := pR + up * (post_h + ph)
+	var c3 := pL + up * (post_h + ph)
+	Neon.poly(lines, amber, PackedVector3Array([c0, c1, c2, c3, c0]), 0.2)
+
+	# Coffee cup icon on the left of the panel: rim with a broken chunk out,
+	# tapering sides, handle, a crack zig-zag down the middle and steam wisps.
+	var ix := -w * 0.28            # icon centre along the panel
+	var iy := post_h + ph * 0.40   # icon centre height
+	Neon.segment(lines, dim, _cup_pt(base, right, up, ix, iy, -1.1, 1.0),
+			_cup_pt(base, right, up, ix, iy, -0.55, 1.0), 0.12)
+	Neon.segment(lines, dim, _cup_pt(base, right, up, ix, iy, -0.15, 1.0),
+			_cup_pt(base, right, up, ix, iy, 0.5, 1.0), 0.12)
+	Neon.poly(lines, dim, PackedVector3Array([
+		_cup_pt(base, right, up, ix, iy, -1.1, 1.0),
+		_cup_pt(base, right, up, ix, iy, -0.8, -0.9),
+		_cup_pt(base, right, up, ix, iy, 0.2, -0.9),
+		_cup_pt(base, right, up, ix, iy, 0.5, 1.0)]), 0.12)
+	Neon.poly(lines, dim, PackedVector3Array([
+		_cup_pt(base, right, up, ix, iy, 0.5, 0.75),
+		_cup_pt(base, right, up, ix, iy, 0.95, 0.55),
+		_cup_pt(base, right, up, ix, iy, 0.9, 0.15),
+		_cup_pt(base, right, up, ix, iy, 0.35, 0.0)]), 0.12)
+	Neon.poly(lines, amber, PackedVector3Array([
+		_cup_pt(base, right, up, ix, iy, -0.35, 1.0),
+		_cup_pt(base, right, up, ix, iy, -0.5, 0.6),
+		_cup_pt(base, right, up, ix, iy, -0.25, 0.3),
+		_cup_pt(base, right, up, ix, iy, -0.45, -0.1),
+		_cup_pt(base, right, up, ix, iy, -0.3, -0.9)]), 0.1)
+	Neon.poly(lines, dim, PackedVector3Array([
+		_cup_pt(base, right, up, ix, iy, -0.7, 1.3),
+		_cup_pt(base, right, up, ix, iy, -0.85, 1.6),
+		_cup_pt(base, right, up, ix, iy, -0.6, 1.9),
+		_cup_pt(base, right, up, ix, iy, -0.75, 2.2)]), 0.09)
+	Neon.poly(lines, dim, PackedVector3Array([
+		_cup_pt(base, right, up, ix, iy, -0.05, 1.35),
+		_cup_pt(base, right, up, ix, iy, 0.1, 1.65),
+		_cup_pt(base, right, up, ix, iy, -0.1, 1.95),
+		_cup_pt(base, right, up, ix, iy, 0.05, 2.25)]), 0.09)
+	Neon.commit(parent, lines)
+
+	# "FREE COFFEE / + MUFFIN" on the right of the panel, facing any camera
+	var label := Label3D.new()
+	label.text = "FREE COFFEE\n+ MUFFIN"
+	label.font_size = 110
+	label.modulate = Color(1.0, 0.72, 0.3)
+	label.outline_size = 16
+	label.outline_modulate = Color(0.15, 0.03, 0.0)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position = base + right * (w * 0.18) + up * (post_h + ph * 0.5)
+	parent.add_child(label)
+
+	# Faulty tube: the whole sign flickers (never fully dark)
+	var tw := parent.create_tween().set_loops()
+	tw.tween_property(amber, "emission_energy_multiplier", 3.2, 0.08)
+	tw.tween_property(amber, "emission_energy_multiplier", 0.5, 0.06)
+	tw.tween_property(amber, "emission_energy_multiplier", 2.8, 0.1)
+	tw.tween_property(amber, "emission_energy_multiplier", 3.2, 0.9)
+	tw.tween_property(amber, "emission_energy_multiplier", 0.3, 0.05)
+	tw.tween_property(amber, "emission_energy_multiplier", 3.1, 0.09)
+	var lt := parent.create_tween().set_loops()
+	lt.tween_property(label, "modulate", Color(1.0, 0.72, 0.3, 0.25), 0.06)
+	lt.tween_property(label, "modulate", Color(1.0, 0.72, 0.3, 1.0), 0.1)
+	lt.tween_property(label, "modulate", Color(1.0, 0.72, 0.3, 0.9), 0.5)
+	lt.tween_property(label, "modulate", Color(1.0, 0.72, 0.3, 0.2), 0.05)
+	lt.tween_property(label, "modulate", Color(1.0, 0.72, 0.3, 1.0), 0.09)
+	lt.tween_property(label, "modulate", Color(1.0, 0.72, 0.3, 0.85), 0.7)
+
+
+static func _cup_pt(base: Vector3, right: Vector3, up: Vector3,
+		ix: float, iy: float, x: float, y: float) -> Vector3:
+	# Point on the diner sign panel (icon space -> world)
+	return base + right * (ix + x) + up * (iy + y)
 
 
 # --- detail: overhead power cables spanning the road -----------------------

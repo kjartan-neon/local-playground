@@ -1,7 +1,7 @@
 Stuff to add to the game design
 
 
-1. Flickering neon diner sign reading Free coffee with muffin with a half-broken coffee cup icon.
+1. [x] Flickering neon diner sign reading Free coffee with muffin with a half-broken coffee cup icon.
 
 2. Digital wanted-poster billboard displaying a live mugshot of the player's car
 
