@@ -17,7 +17,7 @@ a keyboard on desktop or with touch controls on Android phones and tablets.
 |-----|--------|
 | **W** / **↑** | Throttle |
 | **S** / **↓** | Brake |
-| **A** / **←**, **D** / **→** | Steer across the lanes |
+| **A** / **←**, **D** / **→** | Steer across the lanes (a tap nudges, holding builds to full lock) |
 | **SPACE** (or **SHIFT**) + steer | Drift; release to boost |
 | **E** (or **ENTER**) | Fire a nitro charge |
 | **ESC** | Back one screen (race → level select → start screen) |
@@ -26,15 +26,16 @@ a keyboard on desktop or with touch controls on Android phones and tablets.
 
 | Button | Where | Action |
 |--------|-------|--------|
-| **◀ ▶** | bottom left (left thumb) | Steer; slide your thumb between them to rock left/right |
+| **Steering bar** | bottom left (left thumb) | Neon slider: put your thumb on it and slide left/right; the further from the centre, the sharper the turn. Let go to straighten up |
 | **GAS** | bottom right (right thumb) | Throttle |
 | **BRAKE** | right, next to GAS | Brake |
 | **DRIFT** + steer | right, above BRAKE | Drift; let go to boost |
 | **NITRO** | right, above GAS | Fire a nitro charge (the button shows how many you have) |
 | **II** | top right | Back one screen (the Android back button does the same) |
 
-Buttons are multitouch: steer with one thumb while holding GAS (or firing NITRO)
-with the other. On the start screen the Android back button quits the app.
+Controls are multitouch: steer with one thumb while holding GAS (or firing NITRO)
+with the other. Once your thumb is on the steering bar it keeps steering even if
+it slips off the bar, until you lift it. On the start screen the Android back button quits the app.
 
 **Mobile mode** is on automatically in phone/tablet builds (Android) and can be
 toggled with the *Mobile mode (touch controls)* switch on the start screen. On
@@ -79,8 +80,11 @@ Start screen  →  Level select  →  Race
   toward a ~250 km/h top speed. Let go and drag slows you to a ~43 km/h crawl. The
   brake is strong.
 - **Steering**: the car follows the road; steering moves it sideways across the
-  4 lanes. Sideways speed builds quickly and carries a little momentum. Counter-steer
-  snaps back faster, and you get more steering at higher speed.
+  4 lanes. Steering input eases in: tapping a key nudges the car, holding builds to
+  full lock in about 0.3 s, and letting go or reversing eases out twice as fast. The
+  touch bar is analog, with a gentle curve so small thumb movements give fine
+  corrections. Sideways speed then builds smoothly and carries a little momentum;
+  counter-steer catches quicker, and you get slightly more steering at higher speed.
 - **Body motion**: the car follows the road over hills (nose up on climbs, down on
   descents). On top of that the nose points along the actual direction of travel
   (exaggerated for arcade feel), the body banks into turns, squats on throttle and
@@ -295,6 +299,8 @@ Gameplay numbers are constants at the top of each script:
 | `race/player_car.gd` | `SPEED_MAX`, `SPEED_BOOST`, `SPEED_NITRO` | Top speed normally, on drift boost and on nitro |
 | `race/player_car.gd` | `ACCEL`, `BRAKE`, `DRAG` | Throttle, brake and coasting slowdown |
 | `race/player_car.gd` | `STEER_SPEED`, `STEER_RESPONSE`, `GRIP` | Sideways speed, how fast it builds, how fast it dies |
+| `race/player_car.gd` | `STEER_RAMP_IN`, `STEER_RAMP_OUT`, `STEER_CURVE` | How quickly key steering eases in/out; response curve for analog (touch) steering |
+| `ui/touch_controls.gd` | `STEER_BAR`, `STEER_DEADZONE` | Steering bar size/position and the straight-ahead zone in its middle |
 | `race/player_car.gd` | `DRIFT_CHARGE_MIN`, `BOOST_TIME`, `NITRO_TIME`, `NITRO_MAX` | Drift and nitro |
 | `race/nitro.gd` | `NITRO_RESPAWN`, `LINE_COUNT` | Star respawn time, speed-line density |
 | `race/ai_traffic.gd` | `HIT_ALONG`, `HIT_ACROSS`, `RESPAWN_AHEAD` | Collision box, oncoming respawn distance |
@@ -351,7 +357,7 @@ neonRacer/
 │       ├── start_screen.gd    # Start button, mobile toggle, controls hint, car showcase
 │       ├── level_select.gd    # Level list, records display, Create Level button
 │       ├── level_creator.gd   # Grid editor: place/replace/erase, name, save, playtest
-│       └── touch_controls.gd  # Multitouch on-screen buttons for mobile mode
+│       └── touch_controls.gd  # Multitouch steering bar and buttons for mobile mode
 ├── tools/
 │   └── screenshot_tool.gd     # Captures start screen, level select and a race level
 ├── screenshots/               # Captured game screenshots (dated filenames)
@@ -453,6 +459,9 @@ DISPLAY=:0 godot --path . --script res://tools/screenshot_tool.gd
 | `screenshots/level_select_2026-12-14_21-36-10.png` | 2026-12-14 21:36:10 | Level select scrolled to the YOUR LEVELS section + Create Level button |
 | `screenshots/nitro_start_2026-12-14_22-14-52.png` | 2026-12-14 22:14:52 | Race start: HUD shows NITRO ★☆☆ (you begin with one nitro charge) |
 | `screenshots/player_tailights_2026-12-14_22-14-52.png` | 2026-12-14 22:14:52 | Player car rear: tail lights are now a horizontal bar (vertical segment removed) |
+| `screenshots/steer_bar_right_2026-12-15_10-42-42.png` | 2026-12-15 10:42:42 | Mobile mode: neon steering bar slid right, car moving across the lanes |
+| `screenshots/steer_bar_left_2026-12-15_10-42-42.png` | 2026-12-15 10:42:42 | Mobile mode: steering bar slid left |
+| `screenshots/bend_no_chevrons_2026-12-15_10-42-42.png` | 2026-12-15 10:42:42 | Level 1 bend after removing the floating curve chevrons |
 
 ## Git structure
 

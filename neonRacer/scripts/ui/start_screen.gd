@@ -93,7 +93,7 @@ func _update_hint() -> void:
 	if GameSettings.mobile_mode:
 		_hint_title.text = "TOUCH CONTROLS"
 		rows = [
-			["◀  ▶", "steer (left thumb, slide between them)"],
+			["◀ ━●━ ▶", "steer bar (slide left thumb; further = sharper)"],
 			["GAS / BRAKE", "throttle and brake (right thumb)"],
 			["DRIFT + steer", "drift, let go to boost"],
 			["NITRO", "burn a nitro charge (grab the gold stars)"],

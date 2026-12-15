@@ -6,7 +6,8 @@ extends RefCounted
 # level always looks the same while different levels differ.
 #
 # Each detail type gets its own RNG derived from the level seed (a salt per
-# type), so adding a new detail never shifts the ones already placed.
+# type), so adding or removing a detail never shifts the ones already placed
+# (salt 3 belonged to the removed curve chevrons; it is free).
 # To add a detail: write a _build_* function and call it from build().
 #   CityBuilder.build(parent, track, seed)
 
@@ -28,7 +29,6 @@ static func build(parent: Node3D, track: TrackPath, seed: int) -> void:
 	var spans := _piece_spans(track)
 	_build_buildings(parent, track, _rng(seed, 1), gy, spans)
 	_build_billboards(parent, track, _rng(seed, 2), gy, spans)
-	_build_chevrons(parent, track, _rng(seed, 3), gy, spans)
 	_build_street_furniture(parent, track, _rng(seed, 4), gy, spans)
 	_build_power_cables(parent, track, _rng(seed, 5))
 	_build_koi(parent, track, _rng(seed, 6))
@@ -228,42 +228,6 @@ static func _place_barrels(parent: Node3D, track: TrackPath, rng: RandomNumberGe
 		Neon.segment(lines, mat, g + track.right(bs) * 0.55, top + track.right(bs) * 0.55, 0.1)
 		Neon.segment(lines, mat, g - track.right(bs) * 0.55, top - track.right(bs) * 0.55, 0.1)
 	Neon.commit(parent, lines)
-
-
-# --- detail: floating directional arrow chevrons over curves ---------------
-static func _build_chevrons(parent: Node3D, track: TrackPath,
-		rng: RandomNumberGenerator, gy: float, spans: Array) -> void:
-	var lines := {}
-	var glow := Neon.mat(Color(0.35, 1.0, 1.0), 3.4)
-	for span in spans:
-		var s0: float = span[0]
-		var s1: float = span[1]
-		var turn := track.heading(s1) - track.heading(s0)
-		if abs(turn) < deg_to_rad(14.0):
-			continue  # only bends get chevrons
-		if rng.randf() > 0.7:
-			continue  # seeded: not every bend carries them
-		_place_chevrons(parent, track, rng, s0, s1, turn, lines, glow)
-	Neon.commit(parent, lines)
-
-
-static func _place_chevrons(parent: Node3D, track: TrackPath,
-		rng: RandomNumberGenerator, s0: float, s1: float, turn: float,
-		lines: Dictionary, glow: Material) -> void:
-	var up := Vector3.UP
-	var n := 3
-	var lift := rng.randf_range(5.0, 6.5)
-	for i in range(n):
-		var s := lerpf(s0 + 6.0, s1 - 6.0, float(i) / maxi(1, n - 1))
-		var fwd := track.forward_flat(s)
-		var right := track.right(s)
-		var tip := track.position(s, 0.0) + up * lift
-		var len := 2.4
-		var width := 1.7
-		# arrowhead pointing along the road (so it leads you through the bend)
-		var w1 := tip - fwd * len + right * width
-		var w2 := tip - fwd * len - right * width
-		Neon.poly(lines, glow, PackedVector3Array([w1, tip, w2]), 0.24)
 
 
 # --- detail: neon advertisement billboards ---------------------------------

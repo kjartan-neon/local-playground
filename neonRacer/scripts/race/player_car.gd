@@ -18,9 +18,12 @@ const SPEED_NITRO := 84.0
 const ACCEL := 26.0            # throttle at low speed, tapering off near top speed
 const BRAKE := 50.0
 const DRAG := 5.0
-const STEER_SPEED := 20.0      # top sideways speed across the lanes
-const STEER_RESPONSE := 90.0   # how fast sideways speed builds up
-const GRIP := 8.0              # how fast sideways speed dies off when centred
+const STEER_SPEED := 16.0      # top sideways speed across the lanes
+const STEER_RESPONSE := 58.0   # how fast sideways speed builds up
+const GRIP := 6.5              # how fast sideways speed dies off when centred
+const STEER_RAMP_IN := 3.2     # steer input per second toward lock (keys ease in)
+const STEER_RAMP_OUT := 7.0    # ...and back toward centre / the other way
+const STEER_CURVE := 1.5       # >1 = gentler around centre for analog input
 const DRIFT_CHARGE_MIN := 0.5  # seconds of drifting needed to earn a boost
 const DRIFT_MIN_SPEED := 20.0
 const BOOST_TIME := 1.4
@@ -41,7 +44,7 @@ var boost_timer := 0.0
 var nitro_timer := 0.0
 var nitro_count := 1           # you start the race with one nitro charge
 
-var _steer := 0.0
+var _steer := 0.0              # smoothed steer input, -1..1
 var _throttle := 0.0
 var _yaw := 0.0                # smoothed visual offsets
 var _roll := 0.0
@@ -62,7 +65,11 @@ func _ready() -> void:
 func drive(delta: float, throttle: float, steer: float, drift_held: bool,
 		nitro_pressed: bool) -> void:
 	_throttle = throttle
-	_steer = steer
+	# Keys are all-or-nothing, so the input eases toward the target: a tap
+	# nudges, holding builds to full lock; letting go or reversing is quicker
+	var easing_off := absf(steer) < absf(_steer) or signf(steer) != signf(_steer)
+	_steer = move_toward(_steer, steer, (STEER_RAMP_OUT if easing_off else STEER_RAMP_IN) * delta)
+	var steer_amt := signf(_steer) * pow(absf(_steer), STEER_CURVE)
 	# Forward: punchy throttle that tapers off toward top speed
 	if throttle > 0.0:
 		speed += ACCEL * clampf(1.15 - speed / SPEED_MAX, 0.15, 1.0) * delta
@@ -85,7 +92,7 @@ func drive(delta: float, throttle: float, steer: float, drift_held: bool,
 	speed = maxf(speed, SPEED_MIN)
 
 	# Drift: hold drift while steering at speed; release for a boost
-	if drift_held and steer != 0.0 and speed > DRIFT_MIN_SPEED:
+	if drift_held and absf(_steer) > 0.3 and speed > DRIFT_MIN_SPEED:
 		drifting = true
 		drift_charge += delta
 	elif drifting:
@@ -98,11 +105,11 @@ func drive(delta: float, throttle: float, steer: float, drift_held: bool,
 	# Sideways: speed builds quickly toward the stick and dies off when
 	# centred, so the car carries a little momentum into each lane change
 	var speed_n := clampf(speed / SPEED_MAX, 0.0, 1.4)
-	if steer != 0.0:
-		var target := steer * STEER_SPEED * (0.75 + 0.35 * speed_n) * (1.15 if drifting else 1.0)
+	if absf(steer_amt) > 0.01:
+		var target := steer_amt * STEER_SPEED * (0.85 + 0.2 * speed_n) * (1.2 if drifting else 1.0)
 		var resp := STEER_RESPONSE * (0.55 if drifting else 1.0)
 		if signf(target) != signf(lat_vel):
-			resp *= 1.6  # counter-steer snaps back quicker
+			resp *= 1.5  # counter-steer catches quicker
 		lat_vel = move_toward(lat_vel, target, resp * delta)
 	else:
 		lat_vel = lerpf(lat_vel, 0.0, 1.0 - exp(-GRIP * delta))
@@ -141,7 +148,7 @@ func place(delta: float) -> void:
 	# drifting swings the tail out; the body banks into turns and squats/dives
 	# on throttle and brake, on top of the road's own slope
 	var travel := atan2(lat_vel, maxf(speed, 1.0))
-	var yaw_target := -(travel * 1.6 + (_steer * 0.45 if drifting else 0.0))
+	var yaw_target := -(travel * 1.4 + (_steer * 0.45 if drifting else 0.0))
 	var roll_target := -lat_vel / STEER_SPEED * (0.32 if drifting else 0.2)
 	var pitch_target := 0.05 * _throttle + (0.06 if boost_timer > 0.0 else 0.0) \
 			+ (0.08 if nitro_timer > 0.0 else 0.0)
