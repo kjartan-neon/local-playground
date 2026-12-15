@@ -147,6 +147,8 @@ func _process(delta: float) -> void:
 	traffic.update(delta, player, race_time, state != State.COUNTDOWN)
 	if state == State.RACING:
 		traffic.check_hits(delta, player)
+		for cw in CityBuilder.crosswalk_nodes:
+			cw.check_hit(player)
 	nitro.update(delta, _time, player, state == State.RACING)
 	camera.follow(player, track, delta)
 	_sky.position = Vector3(camera.position.x, 0.0, camera.position.z)

@@ -5,7 +5,7 @@ Stuff to add to the game design
 
 2. [x] Digital wanted-poster billboard displaying a live mugshot of the player's car
 
-3. Holographic crosswalk barrier projecting glowing red laser grids when pedestrian traffic is active. Player must avoid pedestrian robots that walks over. 
+3. [x] Holographic crosswalk barrier projecting glowing red laser grids when pedestrian traffic is active. Player must avoid pedestrian robots that walks over. 
 
 4. Malfunctioning ad nenon sign cycling rapidly between soda commercials and glitched static error messages.
 

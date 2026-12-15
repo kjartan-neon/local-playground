@@ -12,14 +12,19 @@ extends RefCounted
 #   CityBuilder.build(parent, track, seed)
 #
 # Salts: 1 buildings, 2 billboards, 4 street furniture, 5 power cables,
-#        6 koi, 7 diner signs, 8 wanted posters.
+#        6 koi, 7 diner signs, 8 wanted posters, 9 crosswalks.
+#
+# Crosswalk nodes are kept in `crosswalk_nodes` so the race can call
+# check_hit() on them while racing (pedestrian robots bump the player).
 
 const Neon = preload("res://scripts/core/neon.gd")
 const TrackPath = preload("res://scripts/track/track_path.gd")
+const Crosswalk = preload("res://scripts/world/crosswalk.gd")
 
 # Placements recorded during build(): detail type -> Array of {"s", "lat"}.
 # The probe tool (and gameplay that needs prop positions) reads this.
 static var placements := {}
+static var crosswalk_nodes: Array = []
 
 const NEON_COLORS := [
 	Color(1.0, 0.12, 0.8),   # magenta
@@ -33,6 +38,7 @@ const WINDOW_COLOR := Color(1.0, 0.76, 0.42)
 
 static func build(parent: Node3D, track: TrackPath, seed: int) -> void:
 	placements = {}
+	crosswalk_nodes = []
 	var gy := track.bounds().position.y - 0.3
 	var spans := _piece_spans(track)
 	_build_buildings(parent, track, _rng(seed, 1), gy, spans)
@@ -42,8 +48,9 @@ static func build(parent: Node3D, track: TrackPath, seed: int) -> void:
 	_build_koi(parent, track, _rng(seed, 6))
 	_build_diner_signs(parent, track, _rng(seed, 7), gy, spans)
 	_build_wanted_posters(parent, track, _rng(seed, 8), gy, spans)
+	_build_crosswalks(parent, track, _rng(seed, 9), gy, spans)
 	# future details plug in here, e.g.:
-	#   _build_signs(parent, track, _rng(seed, 9), gy, spans)
+	#   _build_signs(parent, track, _rng(seed, 10), gy, spans)
 
 
 static func _rng(seed: int, salt: int) -> RandomNumberGenerator:
@@ -224,6 +231,34 @@ static func _cup_pt(base: Vector3, right: Vector3, up: Vector3,
 		ix: float, iy: float, x: float, y: float) -> Vector3:
 	# Point on the diner sign panel (icon space -> world)
 	return base + right * (ix + x) + up * (iy + y)
+
+
+# --- detail: holographic crosswalks on straight stretches ------------------
+static func _build_crosswalks(parent: Node3D, track: TrackPath,
+		rng: RandomNumberGenerator, gy: float, spans: Array) -> void:
+	for span in spans:
+		var mid := (float(span[0]) + float(span[1])) * 0.5
+		if mid < 90.0 or mid > track.length - 90.0:
+			continue
+		if not _is_straight(track, mid):
+			continue
+		if rng.randf() > 0.30:
+			continue
+		var cw := Crosswalk.new()
+		cw.track = track
+		cw.s = mid
+		cw.gy = gy
+		cw.rng = rng
+		parent.add_child(cw)
+		crosswalk_nodes.append(cw)
+		if not placements.has("crosswalk"):
+			placements["crosswalk"] = []
+		placements["crosswalk"].append({"s": mid, "lat": 0.0})
+
+
+static func _is_straight(track: TrackPath, s: float) -> bool:
+	# Straight when the heading barely changes over 10 units either side
+	return absf(track.heading(s + 5.0) - track.heading(s - 5.0)) < 0.05
 
 
 # --- detail: digital wanted poster with a live mugshot of your car ---------
