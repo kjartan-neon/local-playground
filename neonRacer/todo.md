@@ -9,7 +9,7 @@ Stuff to add to the game design
 
 4. Malfunctioning ad nenon sign cycling rapidly between soda commercials and glitched static error messages.
 
-5. Hover-bike charging dock with glowing blue induction pads and parked courier scooters on the side of the road in a bus stop lane.
+5. [x] Hover-bike charging dock with glowing blue induction pads and parked courier scooters on the side of the road in a bus stop lane.
 
 6. Modular concrete-and-steel jersey barriers embedded with amber LED hazard strips that flash on impact on straight roads.
 

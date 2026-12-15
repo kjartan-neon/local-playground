@@ -12,7 +12,8 @@ extends RefCounted
 #   CityBuilder.build(parent, track, seed)
 #
 # Salts: 1 buildings, 2 billboards, 4 street furniture, 5 power cables,
-#        6 koi, 7 diner signs, 8 wanted posters, 9 crosswalks, 10 glitch ads.
+#        6 koi, 7 diner signs, 8 wanted posters, 9 crosswalks, 10 glitch ads,
+#        11 charge docks.
 #
 # Crosswalk nodes are kept in `crosswalk_nodes` so the race can call
 # check_hit() on them while racing (pedestrian robots bump the player).
@@ -50,8 +51,9 @@ static func build(parent: Node3D, track: TrackPath, seed: int) -> void:
 	_build_wanted_posters(parent, track, _rng(seed, 8), gy, spans)
 	_build_crosswalks(parent, track, _rng(seed, 9), gy, spans)
 	_build_glitch_signs(parent, track, _rng(seed, 10), gy, spans)
+	_build_charge_docks(parent, track, _rng(seed, 11), gy, spans)
 	# future details plug in here, e.g.:
-	#   _build_signs(parent, track, _rng(seed, 11), gy, spans)
+	#   _build_signs(parent, track, _rng(seed, 12), gy, spans)
 
 
 static func _rng(seed: int, salt: int) -> RandomNumberGenerator:
@@ -232,6 +234,97 @@ static func _cup_pt(base: Vector3, right: Vector3, up: Vector3,
 		ix: float, iy: float, x: float, y: float) -> Vector3:
 	# Point on the diner sign panel (icon space -> world)
 	return base + right * (ix + x) + up * (iy + y)
+
+
+# --- detail: hover-bike charging docks -------------------------------------
+static func _build_charge_docks(parent: Node3D, track: TrackPath,
+		rng: RandomNumberGenerator, gy: float, spans: Array) -> void:
+	for span in spans:
+		var s0: float = span[0]
+		var s1: float = span[1]
+		if rng.randf() > 0.08:
+			continue
+		var side := 1.0 if rng.randf() < 0.5 else -1.0
+		_place_charge_dock(parent, track, rng, gy, s0, s1, side)
+
+
+static func _place_charge_dock(parent: Node3D, track: TrackPath,
+		rng: RandomNumberGenerator, gy: float, s0: float, s1: float,
+		side: float) -> void:
+	var s := rng.randf_range(s0 + 8.0, s1 - 8.0)
+	var lateral := side * rng.randf_range(14.0, 16.0)
+	if not placements.has("charge_dock"):
+		placements["charge_dock"] = []
+	placements["charge_dock"].append({"s": s, "lat": lateral})
+	var p := track.position(s, lateral)
+	var base := Vector3(p.x, gy, p.z)
+	var right := track.right(s)
+	var fwd := track.forward_flat(s)
+	var up := Vector3.UP
+	var pad_mat := Neon.mat(Color(0.0, 0.9, 1.0), 2.4)
+	var bike_mat := Neon.mat(Color(0.62, 0.2, 1.0), 2.4)
+	var charge_mat := Neon.mat(Color(1.0, 0.6, 0.15), 1.0)
+	var post_mat := Neon.solid(Color(0.06, 0.06, 0.1), 0.7, 0.3)
+
+	var lines := {}
+	# charging pad: dark deck with a cyan edge ring
+	var deck_mat := Neon.solid(Color(0.015, 0.02, 0.04), 0.5, 0.6)
+	var st := Neon.tool(lines, deck_mat)
+	var d0 := base + fwd * -1.7 + right * -1.1 + up * 0.02
+	var d1 := base + fwd * 1.7 + right * -1.1 + up * 0.02
+	var d2 := base + fwd * 1.7 + right * 1.1 + up * 0.02
+	var d3 := base + fwd * -1.7 + right * 1.1 + up * 0.02
+	st.set_normal(up)
+	for v in [d0, d1, d2, d0, d2, d3]:
+		st.add_vertex(v)
+	var ring := PackedVector3Array()
+	for k in range(9):
+		var a := PI * 2.0 * float(k) / 8.0
+		ring.append(base + fwd * (cos(a) * 1.5) + right * (sin(a) * 1.0) + up * 0.04)
+	Neon.poly(lines, pad_mat, ring, 0.08)
+
+	# parked hoverbike: two wheel rings, body, seat, handlebar
+	var wb := base + fwd * -0.9 + up * 0.55
+	var wf := base + fwd * 0.9 + up * 0.55
+	var rw := PackedVector3Array()
+	for k in range(8):
+		var a := PI * 2.0 * float(k) / 7.0
+		rw.append(wb + up * (sin(a) * 0.5) + fwd * (cos(a) * 0.5))
+	Neon.poly(lines, bike_mat, rw, 0.09)
+	var rf := PackedVector3Array()
+	for k in range(8):
+		var a := PI * 2.0 * float(k) / 7.0
+		rf.append(wf + up * (sin(a) * 0.5) + fwd * (cos(a) * 0.5))
+	Neon.poly(lines, bike_mat, rf, 0.09)
+	Neon.poly(lines, bike_mat, PackedVector3Array([
+		wb + up * 0.5, wb + up * 1.0, wb + fwd * 0.6 + up * 1.15,
+		wf + fwd * -0.3 + up * 1.0, wf + up * 0.5, wb + up * 0.5]), 0.09)
+	Neon.segment(lines, bike_mat, wf + up * 1.0, wf + up * 1.5 + fwd * -0.2, 0.08)
+	# pulsing battery bar on the frame
+	Neon.segment(lines, charge_mat, base + fwd * -0.2 + up * 0.85,
+			base + fwd * 0.45 + up * 0.85, 0.14)
+
+	# pylon beside the pad with a charging coil and status LED
+	var pp := base + right * (side * 1.5)
+	var pt := pp + up * 2.2
+	Neon.segment(lines, post_mat, pp, pt, 0.22)
+	var coil := PackedVector3Array()
+	for k in range(8):
+		var a := PI * 2.0 * float(k) / 7.0
+		coil.append(pt + up * (sin(a) * 0.35) + right * (cos(a) * 0.35))
+	Neon.poly(lines, pad_mat, coil, 0.07)
+	Neon.segment(lines, charge_mat, pt + up * 0.5, pt + up * 0.7, 0.12)
+	# sagging charge cable from pylon top to the battery bar (neon segments)
+	var cable_mat := Neon.mat(Color(0.0, 0.9, 1.0), 1.2)
+	var sag := base + right * (side * 0.9) + up * 1.15
+	Neon.segment(lines, cable_mat, pt + right * (side * -0.2) + up * 0.1, sag, 0.06)
+	Neon.segment(lines, cable_mat, sag, base + fwd * 0.1 + up * 0.95, 0.06)
+	Neon.commit(parent, lines)
+
+	# pulse the charge light: slow breathe
+	var tw := parent.create_tween().set_loops()
+	tw.tween_property(charge_mat, "emission_energy_multiplier", 3.0, 0.7)
+	tw.tween_property(charge_mat, "emission_energy_multiplier", 0.5, 0.7)
 
 
 # --- detail: malfunctioning ad sign (soda ad vs glitched error) ------------
