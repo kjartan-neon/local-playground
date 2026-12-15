@@ -16,6 +16,7 @@ const SCREENSHOT_LEVEL := "res://levels/level_10.json"
 # along the track to park the player at (so shots can aim at a new prop).
 var shot_level := SCREENSHOT_LEVEL
 var shot_s := -1.0
+var shot_frames := WAIT_FRAMES_LEVEL
 
 var phase := 0
 var frames := 0
@@ -31,6 +32,9 @@ func _initialize() -> void:
 	var s := OS.get_environment("SHOT_S")
 	if s != "":
 		shot_s = float(s)
+	var f := OS.get_environment("SHOT_FRAMES")
+	if f != "":
+		shot_frames = int(f)
 
 
 func _process(_delta: float) -> bool:
@@ -62,7 +66,7 @@ func _process(_delta: float) -> bool:
 				scene.player.s = shot_s
 				scene.player.place(0.0)
 				scene.camera.follow(scene.player, scene.track, 1.0)
-			elif frames >= WAIT_FRAMES_LEVEL:
+			elif frames >= shot_frames:
 				_capture("level_10" if shot_s < 0.0 else "level_10_s%d" % int(shot_s))
 				quit()
 	return false

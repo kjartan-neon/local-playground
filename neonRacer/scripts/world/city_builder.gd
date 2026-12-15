@@ -12,7 +12,7 @@ extends RefCounted
 #   CityBuilder.build(parent, track, seed)
 #
 # Salts: 1 buildings, 2 billboards, 4 street furniture, 5 power cables,
-#        6 koi, 7 diner signs, 8 wanted posters, 9 crosswalks.
+#        6 koi, 7 diner signs, 8 wanted posters, 9 crosswalks, 10 glitch ads.
 #
 # Crosswalk nodes are kept in `crosswalk_nodes` so the race can call
 # check_hit() on them while racing (pedestrian robots bump the player).
@@ -49,8 +49,9 @@ static func build(parent: Node3D, track: TrackPath, seed: int) -> void:
 	_build_diner_signs(parent, track, _rng(seed, 7), gy, spans)
 	_build_wanted_posters(parent, track, _rng(seed, 8), gy, spans)
 	_build_crosswalks(parent, track, _rng(seed, 9), gy, spans)
+	_build_glitch_signs(parent, track, _rng(seed, 10), gy, spans)
 	# future details plug in here, e.g.:
-	#   _build_signs(parent, track, _rng(seed, 10), gy, spans)
+	#   _build_signs(parent, track, _rng(seed, 11), gy, spans)
 
 
 static func _rng(seed: int, salt: int) -> RandomNumberGenerator:
@@ -231,6 +232,136 @@ static func _cup_pt(base: Vector3, right: Vector3, up: Vector3,
 		ix: float, iy: float, x: float, y: float) -> Vector3:
 	# Point on the diner sign panel (icon space -> world)
 	return base + right * (ix + x) + up * (iy + y)
+
+
+# --- detail: malfunctioning ad sign (soda ad vs glitched error) ------------
+static func _build_glitch_signs(parent: Node3D, track: TrackPath,
+		rng: RandomNumberGenerator, gy: float, spans: Array) -> void:
+	for span in spans:
+		var s0: float = span[0]
+		var s1: float = span[1]
+		if rng.randf() > 0.10:
+			continue
+		var side := 1.0 if rng.randf() < 0.5 else -1.0
+		_place_glitch_sign(parent, track, rng, gy, s0, s1, side)
+
+
+static func _place_glitch_sign(parent: Node3D, track: TrackPath,
+		rng: RandomNumberGenerator, gy: float, s0: float, s1: float,
+		side: float) -> void:
+	var s := rng.randf_range(s0 + 8.0, s1 - 8.0)
+	var lateral := side * rng.randf_range(18.0, 24.0)
+	if not placements.has("glitch_sign"):
+		placements["glitch_sign"] = []
+	placements["glitch_sign"].append({"s": s, "lat": lateral})
+	var p := track.position(s, lateral)
+	var base := Vector3(p.x, gy, p.z)
+	var right := track.right(s)
+	var fwd := track.forward_flat(s)
+	var up := Vector3.UP
+	var post_h := rng.randf_range(4.5, 6.0)
+	var w := 7.0
+	var ph := 5.0
+	var C := base + up * (post_h + ph * 0.5)   # panel centre
+	var frame_mat := Neon.mat(Color(0.62, 0.2, 1.0), 2.6)
+	var soda_mat := Neon.mat(Color(0.0, 0.9, 1.0), 2.6)
+	var err_mat := Neon.mat(Color(1.0, 0.1, 0.15), 2.6)
+	var post_mat := Neon.solid(Color(0.06, 0.06, 0.1), 0.7, 0.3)
+
+	var pL := base + right * (-w * 0.5)
+	var pR := base + right * (w * 0.5)
+	var lines := {}
+	Neon.segment(lines, post_mat, pL, pL + up * post_h, 0.3)
+	Neon.segment(lines, post_mat, pR, pR + up * post_h, 0.3)
+	var c0 := pL + up * post_h
+	var c1 := pR + up * post_h
+	var c2 := pR + up * (post_h + ph)
+	var c3 := pL + up * (post_h + ph)
+	Neon.poly(lines, frame_mat, PackedVector3Array([c0, c1, c2, c3, c0]), 0.18)
+	Neon.commit(parent, lines)
+	var back := MeshInstance3D.new()
+	var bm := QuadMesh.new()
+	bm.size = Vector2(w, ph)
+	back.mesh = bm
+	back.material_override = Neon.solid(Color(0.012, 0.012, 0.025), 0.5, 0.6)
+	back.position = base + fwd * 0.06 + up * (post_h + ph * 0.5)
+	back.rotation.y = track.yaw(s)
+	parent.add_child(back)
+
+	# soda ad: a can with rising bubbles
+	var soda_lines := {}
+	for hy in [0.9, -0.7]:
+		var ring := PackedVector3Array()
+		for k in range(9):
+			var a := PI * 2.0 * float(k) / 8.0
+			ring.append(C + right * (cos(a) * 0.55) + up * (hy + sin(a) * 0.16))
+		Neon.poly(soda_lines, soda_mat, ring, 0.1)
+	Neon.segment(soda_lines, soda_mat, C + right * -0.55 + up * 0.9,
+			C + right * -0.55 + up * -0.7, 0.1)
+	Neon.segment(soda_lines, soda_mat, C + right * 0.55 + up * 0.9,
+			C + right * 0.55 + up * -0.7, 0.1)
+	for b in range(3):
+		var bc := C + right * (0.18 * float(b) - 0.18) + up * (1.35 + 0.32 * float(b))
+		var ring := PackedVector3Array()
+		for k in range(6):
+			var a := PI * 2.0 * float(k) / 5.0
+			ring.append(bc + right * (cos(a) * 0.12) + up * (sin(a) * 0.12))
+		Neon.poly(soda_lines, soda_mat, ring, 0.08)
+	Neon.commit(parent, soda_lines)
+
+	# glitched error: static dashes and a lightning zigzag
+	var err_lines := {}
+	for i in range(10):
+		var y := rng.randf_range(-2.0, 2.0)
+		var x0 := rng.randf_range(-2.6, 1.6)
+		Neon.segment(err_lines, err_mat, C + right * x0 + up * y,
+				C + right * (x0 + rng.randf_range(0.3, 1.0)) + up * y, 0.07)
+	Neon.poly(err_lines, err_mat, PackedVector3Array([
+		C + right * -1.6 + up * 1.6, C + right * -0.9 + up * 0.5,
+		C + right * -1.2 + up * 0.3, C + right * -0.3 + up * -0.8,
+		C + right * -0.6 + up * -1.0, C + right * 0.3 + up * -2.0]), 0.12)
+	Neon.commit(parent, err_lines)
+
+	var soda_lbl := Label3D.new()
+	soda_lbl.text = "FIZZ COLA"
+	soda_lbl.font_size = 70
+	soda_lbl.modulate = Color(0.2, 0.95, 1.0)
+	soda_lbl.outline_size = 12
+	soda_lbl.outline_modulate = Color(0.0, 0.05, 0.08)
+	soda_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	soda_lbl.position = C + right * -1.1 + up * (-ph * 0.5 + 0.55)
+	parent.add_child(soda_lbl)
+	var err_lbl := Label3D.new()
+	err_lbl.text = "SYS//ERR"
+	err_lbl.font_size = 70
+	err_lbl.modulate = Color(1.0, 0.2, 0.25, 0.0)
+	err_lbl.outline_size = 12
+	err_lbl.outline_modulate = Color(0.08, 0.0, 0.02)
+	err_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	err_lbl.position = C + right * 1.1 + up * (-ph * 0.5 + 0.55)
+	parent.add_child(err_lbl)
+
+	# rapid cycling: soda ad -> error -> glitch stutter -> repeat
+	var tw := parent.create_tween().set_loops()
+	tw.tween_property(soda_mat, "emission_energy_multiplier", 2.6, 0.02)
+	tw.tween_property(err_mat, "emission_energy_multiplier", 0.04, 0.02)
+	tw.tween_property(soda_lbl, "modulate:a", 1.0, 0.02)
+	tw.tween_property(err_lbl, "modulate:a", 0.0, 0.02)
+	tw.tween_interval(0.65)
+	tw.tween_property(err_mat, "emission_energy_multiplier", 2.6, 0.02)
+	tw.tween_property(soda_mat, "emission_energy_multiplier", 0.04, 0.02)
+	tw.tween_property(err_lbl, "modulate:a", 1.0, 0.02)
+	tw.tween_property(soda_lbl, "modulate:a", 0.0, 0.02)
+	tw.tween_interval(0.4)
+	for k in range(3):
+		tw.tween_property(err_mat, "emission_energy_multiplier", 0.5, 0.04)
+		tw.tween_property(soda_mat, "emission_energy_multiplier", 0.4, 0.04)
+		tw.tween_property(err_lbl, "modulate:a", 0.35, 0.04)
+		tw.tween_property(soda_lbl, "modulate:a", 0.35, 0.04)
+		tw.tween_interval(0.07)
+		tw.tween_property(err_mat, "emission_energy_multiplier", 2.6, 0.04)
+		tw.tween_property(soda_mat, "emission_energy_multiplier", 0.04, 0.04)
+		tw.tween_interval(0.05)
 
 
 # --- detail: holographic crosswalks on straight stretches ------------------
