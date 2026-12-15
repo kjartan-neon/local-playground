@@ -31,8 +31,9 @@ static func build(parent: Node3D, track: TrackPath, seed: int) -> void:
 	_build_chevrons(parent, track, _rng(seed, 3), gy, spans)
 	_build_street_furniture(parent, track, _rng(seed, 4), gy, spans)
 	_build_power_cables(parent, track, _rng(seed, 5))
+	_build_koi(parent, track, _rng(seed, 6))
 	# future details plug in here, e.g.:
-	#   _build_signs(parent, track, _rng(seed, 6), gy, spans)
+	#   _build_signs(parent, track, _rng(seed, 7), gy, spans)
 
 
 static func _rng(seed: int, salt: int) -> RandomNumberGenerator:
@@ -51,6 +52,56 @@ static func _piece_spans(track: TrackPath) -> Array:
 		if s1 - s0 >= 12.0:
 			spans.append([s0, s1])
 	return spans
+
+
+# --- detail: giant holographic koi fish floating above the road ------------
+static func _build_koi(parent: Node3D, track: TrackPath, rng: RandomNumberGenerator) -> void:
+	var lines := {}
+	var koi_mat := Neon.mat(Color(1.0, 0.62, 0.2), 2.6)
+	var s := rng.randf_range(90.0, 220.0)
+	while s < track.length - 70.0:
+		if rng.randf() < 0.72:
+			_place_koi(parent, track, rng, s, lines, koi_mat)
+		s += rng.randf_range(170.0, 340.0)
+	Neon.commit(parent, lines)
+
+
+static func _place_koi(parent: Node3D, track: TrackPath, rng: RandomNumberGenerator,
+		s: float, lines: Dictionary, mat: Material) -> void:
+	var up := Vector3.UP
+	var right := track.right(s)
+	var lift := rng.randf_range(9.0, 14.0)
+	var L := rng.randf_range(12.0, 20.0)
+	var H := L * rng.randf_range(0.34, 0.42)
+	var center := track.position(s, 0.0) + up * lift
+	# body + forked tail outline (side profile faces the approaching driver)
+	var body_profile := [
+		Vector2(0.5, 0.0), Vector2(0.3, 0.35), Vector2(0.0, 0.5), Vector2(-0.3, 0.3),
+		Vector2(-0.5, 0.12), Vector2(-0.62, 0.32), Vector2(-0.52, 0.0),
+		Vector2(-0.62, -0.32), Vector2(-0.5, -0.12), Vector2(-0.3, -0.3),
+		Vector2(0.0, -0.5), Vector2(0.3, -0.35), Vector2(0.5, 0.0),
+	]
+	var body := PackedVector3Array()
+	for p in body_profile:
+		body.append(center + right * (p.x * L) + up * (p.y * H))
+	Neon.poly(lines, mat, body, 0.2)
+	# dorsal fin
+	var dorsal := PackedVector3Array()
+	for p in [Vector2(0.05, 0.5), Vector2(-0.12, 0.8), Vector2(-0.28, 0.42), Vector2(0.05, 0.5)]:
+		dorsal.append(center + right * (p.x * L) + up * (p.y * H))
+	Neon.poly(lines, mat, dorsal, 0.16)
+	# pectoral fin
+	var pec := PackedVector3Array()
+	for p in [Vector2(0.15, -0.3), Vector2(0.0, -0.62), Vector2(-0.12, -0.35), Vector2(0.15, -0.3)]:
+		pec.append(center + right * (p.x * L) + up * (p.y * H))
+	Neon.poly(lines, mat, pec, 0.16)
+	# eye
+	var eye_center := center + right * (0.34 * L) + up * (0.12 * H)
+	var eye := PackedVector3Array()
+	for k in range(6):
+		var a := PI * 2.0 * float(k) / 5.0
+		eye.append(eye_center + right * cos(a) * (0.05 * L) + up * sin(a) * (0.05 * L))
+	Neon.poly(lines, mat, eye, 0.1)
 
 
 # --- detail: overhead power cables spanning the road -----------------------
