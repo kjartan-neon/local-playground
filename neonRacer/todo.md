@@ -3,7 +3,7 @@ Stuff to add to the game design
 
 1. [x] Flickering neon diner sign reading Free coffee with muffin with a half-broken coffee cup icon.
 
-2. Digital wanted-poster billboard displaying a live mugshot of the player's car
+2. [x] Digital wanted-poster billboard displaying a live mugshot of the player's car
 
 3. Holographic crosswalk barrier projecting glowing red laser grids when pedestrian traffic is active. Player must avoid pedestrian robots that walks over. 
 

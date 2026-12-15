@@ -12,7 +12,7 @@ extends RefCounted
 #   CityBuilder.build(parent, track, seed)
 #
 # Salts: 1 buildings, 2 billboards, 4 street furniture, 5 power cables,
-#        6 koi, 7 diner signs.
+#        6 koi, 7 diner signs, 8 wanted posters.
 
 const Neon = preload("res://scripts/core/neon.gd")
 const TrackPath = preload("res://scripts/track/track_path.gd")
@@ -41,8 +41,9 @@ static func build(parent: Node3D, track: TrackPath, seed: int) -> void:
 	_build_power_cables(parent, track, _rng(seed, 5))
 	_build_koi(parent, track, _rng(seed, 6))
 	_build_diner_signs(parent, track, _rng(seed, 7), gy, spans)
+	_build_wanted_posters(parent, track, _rng(seed, 8), gy, spans)
 	# future details plug in here, e.g.:
-	#   _build_signs(parent, track, _rng(seed, 8), gy, spans)
+	#   _build_signs(parent, track, _rng(seed, 9), gy, spans)
 
 
 static func _rng(seed: int, salt: int) -> RandomNumberGenerator:
@@ -223,6 +224,137 @@ static func _cup_pt(base: Vector3, right: Vector3, up: Vector3,
 		ix: float, iy: float, x: float, y: float) -> Vector3:
 	# Point on the diner sign panel (icon space -> world)
 	return base + right * (ix + x) + up * (iy + y)
+
+
+# --- detail: digital wanted poster with a live mugshot of your car ---------
+static func _build_wanted_posters(parent: Node3D, track: TrackPath,
+		rng: RandomNumberGenerator, gy: float, spans: Array) -> void:
+	for span in spans:
+		var s0: float = span[0]
+		var s1: float = span[1]
+		if rng.randf() > 0.14:
+			continue
+		var side := 1.0 if rng.randf() < 0.5 else -1.0
+		_place_wanted_poster(parent, track, rng, gy, s0, s1, side)
+
+
+static func _place_wanted_poster(parent: Node3D, track: TrackPath,
+		rng: RandomNumberGenerator, gy: float, s0: float, s1: float,
+		side: float) -> void:
+	var s := rng.randf_range(s0 + 8.0, s1 - 8.0)
+	var lateral := side * rng.randf_range(19.0, 25.0)
+	if not placements.has("wanted_poster"):
+		placements["wanted_poster"] = []
+	placements["wanted_poster"].append({"s": s, "lat": lateral})
+	var p := track.position(s, lateral)
+	var base := Vector3(p.x, gy, p.z)
+	var right := track.right(s)
+	var fwd := track.forward_flat(s)
+	var up := Vector3.UP
+	var post_h := rng.randf_range(4.0, 5.5)
+	var w := 7.0
+	var ph := 7.0
+	var red := Neon.mat(Color(1.0, 0.12, 0.18), 3.0)
+	var dot_mat := Neon.mat(Color(1.0, 0.25, 0.3), 3.0)
+	var purple := Neon.mat(Color(0.6, 0.1, 1.0), 2.6)   # your car
+	var cyan := Neon.mat(Color(0.0, 0.9, 1.0), 2.6)
+	var white := Neon.mat(Color(0.9, 0.9, 1.0), 1.4)
+	var post_mat := Neon.solid(Color(0.06, 0.06, 0.1), 0.7, 0.3)
+	var lines := {}
+
+	var pL := base + right * (-w * 0.5)
+	var pR := base + right * (w * 0.5)
+	Neon.segment(lines, post_mat, pL, pL + up * post_h, 0.3)
+	Neon.segment(lines, post_mat, pR, pR + up * post_h, 0.3)
+	var c0 := pL + up * post_h
+	var c1 := pR + up * post_h
+	var c2 := pR + up * (post_h + ph)
+	var c3 := pL + up * (post_h + ph)
+	Neon.poly(lines, red, PackedVector3Array([c0, c1, c2, c3, c0]), 0.2)
+
+	# dark backing panel so the neon reads against the night (faces traffic)
+	var back := MeshInstance3D.new()
+	var bm := QuadMesh.new()
+	bm.size = Vector2(w, ph)
+	back.mesh = bm
+	back.material_override = Neon.solid(Color(0.012, 0.012, 0.025), 0.5, 0.6)
+	back.position = base + fwd * 0.06 + up * (post_h + ph * 0.5)
+	back.rotation.y = track.yaw(s)
+	parent.add_child(back)
+
+	# mugshot: front-on silhouette of your car, height chart at the left
+	var pc := post_h + ph * 0.44   # photo centre height
+	Neon.poly(lines, purple, PackedVector3Array([
+		base + right * -2.0 + up * (pc - 1.5), base + right * -2.1 + up * (pc - 0.2),
+		base + right * -1.7 + up * (pc + 0.6), base + right * -1.1 + up * (pc + 1.1),
+		base + right * -0.5 + up * (pc + 1.35), base + right * 0.5 + up * (pc + 1.35),
+		base + right * 1.1 + up * (pc + 1.1), base + right * 1.7 + up * (pc + 0.6),
+		base + right * 2.1 + up * (pc - 0.2), base + right * 2.0 + up * (pc - 1.5),
+		base + right * -2.0 + up * (pc - 1.5)]), 0.14)
+	Neon.poly(lines, purple, PackedVector3Array([
+		base + right * -1.0 + up * (pc + 0.35), base + right * -0.7 + up * (pc + 1.0),
+		base + right * 0.7 + up * (pc + 1.0), base + right * 1.0 + up * (pc + 0.35),
+		base + right * -1.0 + up * (pc + 0.35)]), 0.12)
+	Neon.segment(lines, cyan, base + right * -1.8 + up * (pc - 0.35),
+			base + right * -1.1 + up * (pc - 0.35), 0.12)
+	Neon.segment(lines, cyan, base + right * 1.1 + up * (pc - 0.35),
+			base + right * 1.8 + up * (pc - 0.35), 0.12)
+	Neon.segment(lines, white, base + right * -0.6 + up * (pc - 0.85),
+			base + right * 0.6 + up * (pc - 0.85), 0.1)
+	Neon.segment(lines, white, base + right * -2.6 + up * (pc - 1.5),
+			base + right * -2.6 + up * (pc + 1.4), 0.08)
+	for hy in [-1.2, -0.6, 0.0, 0.6, 1.2]:
+		Neon.segment(lines, white, base + right * -2.6 + up * (pc + hy),
+				base + right * -2.35 + up * (pc + hy), 0.08)
+
+	# "LIVE" badge: blinking red dot + tiny label, top right of the photo
+	var dot := PackedVector3Array()
+	for k in range(7):
+		var a := PI * 2.0 * float(k) / 6.0
+		dot.append(base + right * (2.5 + cos(a) * 0.14)
+				+ up * (pc + 1.55 + sin(a) * 0.14))
+	Neon.poly(lines, dot_mat, dot, 0.08)
+	Neon.commit(parent, lines)
+
+	var wanted := Label3D.new()
+	wanted.text = "WANTED"
+	wanted.font_size = 90
+	wanted.modulate = Color(1.0, 0.2, 0.25)
+	wanted.outline_size = 14
+	wanted.outline_modulate = Color(0.12, 0.0, 0.02)
+	wanted.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	wanted.position = base + up * (post_h + ph - 0.75)
+	parent.add_child(wanted)
+	var live := Label3D.new()
+	live.text = "LIVE"
+	live.font_size = 40
+	live.modulate = Color(1.0, 0.25, 0.3)
+	live.outline_size = 8
+	live.outline_modulate = Color(0.12, 0.0, 0.02)
+	live.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	live.position = base + right * 3.1 + up * (pc + 1.55)
+	parent.add_child(live)
+
+	# scanline sweeping up the photo (the "live feed")
+	var scan := Node3D.new()
+	var scan_lines := {}
+	Neon.segment(scan_lines, cyan, base + right * -2.2 + up * (pc - 1.6),
+			base + right * 2.2 + up * (pc - 1.6), 0.06)
+	Neon.commit(scan, scan_lines)
+	parent.add_child(scan)
+
+	# animations: scanline sweep, LIVE dot blink, occasional poster glitch
+	var st := scan.create_tween().set_loops()
+	st.tween_property(scan, "position:y", 3.1, 1.6)
+	st.tween_property(scan, "position:y", 0.0, 0.0)
+	var bt := parent.create_tween().set_loops()
+	bt.tween_property(dot_mat, "emission_energy_multiplier", 0.2, 0.35)
+	bt.tween_property(dot_mat, "emission_energy_multiplier", 3.0, 0.35)
+	var gt := parent.create_tween().set_loops()
+	gt.tween_interval(rng.randf_range(2.0, 5.0))
+	gt.tween_property(red, "emission_energy_multiplier", 0.4, 0.05)
+	gt.tween_property(red, "emission_energy_multiplier", 3.0, 0.08)
+	gt.tween_interval(rng.randf_range(2.0, 4.0))
 
 
 # --- detail: overhead power cables spanning the road -----------------------
